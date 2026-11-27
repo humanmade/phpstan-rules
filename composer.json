@@ -1,0 +1,44 @@
+{
+	"name": "humanmade/phpstan-rules",
+	"description": "PHPStan rules for WordPress projects, from Human Made.",
+	"type": "phpstan-extension",
+	"license": "GPL-2.0-or-later",
+	"keywords": [
+		"phpstan",
+		"wordpress",
+		"static analysis",
+		"security"
+	],
+	"require": {
+		"php": ">=8.2",
+		"phpstan/phpstan": "^2.1",
+		"szepeviktor/phpstan-wordpress": "^2.0"
+	},
+	"require-dev": {
+		"phpunit/phpunit": "^11.5"
+	},
+	"autoload": {
+		"psr-4": {
+			"HM\\PHPStan\\": "src/"
+		}
+	},
+	"autoload-dev": {
+		"psr-4": {
+			"HM\\PHPStan\\Tests\\": "tests/"
+		}
+	},
+	"extra": {
+		"phpstan": {
+			"includes": [
+				"extension.neon"
+			]
+		}
+	},
+	"config": {
+		"sort-packages": true
+	},
+	"scripts": {
+		"analyse": "phpstan analyse",
+		"test": "phpunit"
+	}
+}
