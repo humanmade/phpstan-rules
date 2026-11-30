@@ -338,7 +338,7 @@ final class CallAnalyser
 		}
 
 		$query = $call->getArgs()[0]->value;
-		if (($query instanceof MethodCall || $query instanceof NullsafeMethodCall) && $query->name instanceof Identifier && $query->name->toLowerString() === 'prepare') {
+		if (($query instanceof MethodCall || $query instanceof NullsafeMethodCall) && $query->name instanceof Identifier && $query->name->toLowerString() === 'prepare' && $this->isWpdb($query->var, $scope)) {
 			if ($query->isFirstClassCallable() || $query->getArgs() === []) {
 				return false;
 			}
@@ -359,6 +359,25 @@ final class CallAnalyser
 		}
 
 		return $beginnings !== [];
+	}
+
+	/**
+	 * Whether the expression is a wpdb object, or the untyped `$wpdb` variable.
+	 */
+	private function isWpdb(Expr $expr, Scope $scope): bool
+	{
+		$classNames = $scope->getType($expr)->getObjectClassNames();
+		if ($classNames === []) {
+			return $expr instanceof Variable && $expr->name === 'wpdb';
+		}
+
+		foreach ($classNames as $className) {
+			if ($this->reflectionProvider->hasClass($className) && $this->reflectionProvider->getClass($className)->is('wpdb')) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

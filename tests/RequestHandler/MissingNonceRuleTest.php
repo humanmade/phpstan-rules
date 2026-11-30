@@ -89,4 +89,11 @@ final class MissingNonceRuleTest extends RequestHandlerTestCase
 	{
 		$this->assertSame([], $this->errorsFor(['virtual-siblings.php']));
 	}
+
+	public function testPrepareOnAnotherClassDoesNotMakeSqlKnown(): void
+	{
+		$this->assertSame([
+			'wpdb-foreign-prepare.php:12 Handler Example\ForeignPrepare\handle() for hook "wp_ajax_example_foreign_prepare" writes data, but never reaches a nonce check.',
+		], $this->errorsFor(['wpdb-foreign-prepare.php']));
+	}
 }
