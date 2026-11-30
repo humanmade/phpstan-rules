@@ -69,3 +69,11 @@ function register_dynamic( string $route, array $extra ): void {
 		'callback' => __NAMESPACE__ . '\\create_item',
 	] );
 }
+
+function register_named(): void {
+	register_rest_route( args: [
+		'methods'             => 'POST',
+		'callback'            => __NAMESPACE__ . '\\create_item',
+		'permission_callback' => '__return_true',
+	], route: '/named', route_namespace: 'example/v1' );
+}

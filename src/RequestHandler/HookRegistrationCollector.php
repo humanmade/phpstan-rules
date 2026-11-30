@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace HM\PHPStan\RequestHandler;
 
+use HM\PHPStan\CallArguments;
 use PhpParser\Node;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Name;
@@ -41,7 +42,7 @@ final class HookRegistrationCollector implements Collector
 
 	public function processNode(Node $node, Scope $scope): ?array
 	{
-		if (! $node->name instanceof Name || $node->isFirstClassCallable()) {
+		if (! $node->name instanceof Name) {
 			return null;
 		}
 
@@ -50,8 +51,8 @@ final class HookRegistrationCollector implements Collector
 			return null;
 		}
 
-		$args = $node->getArgs();
-		if (count($args) < 2) {
+		$args = CallArguments::ofFunction($node, $scope, $this->reflectionProvider);
+		if ($args === null || count($args) < 2) {
 			return null;
 		}
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace HM\PHPStan\RestRoute;
 
+use HM\PHPStan\CallArguments;
 use PhpParser\Node;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Name;
@@ -50,8 +51,8 @@ final class PermissionCallbackRule implements Rule
 			return [];
 		}
 
-		$args = $node->getArgs();
-		if (count($args) < 3) {
+		$args = CallArguments::ofFunction($node, $scope, $this->reflectionProvider);
+		if ($args === null || count($args) < 3) {
 			return [];
 		}
 

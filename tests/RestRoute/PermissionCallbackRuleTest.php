@@ -51,6 +51,11 @@ final class PermissionCallbackRuleTest extends RuleTestCase
 				61,
 				'If the route is public on purpose, ignore this line and say how the route is protected.',
 			],
+			[
+				'REST route "example/v1/named" accepts POST, but its permission_callback always returns true, so anyone can call it.',
+				74,
+				'If the route is public on purpose, ignore this line and say how the route is protected.',
+			],
 		]);
 	}
 }

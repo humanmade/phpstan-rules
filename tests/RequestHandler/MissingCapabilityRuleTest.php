@@ -269,4 +269,12 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 	{
 		$this->assertSame([], $this->errorsFor(['superglobal-assignment.php']));
 	}
+
+	public function testNamedArguments(): void
+	{
+		$this->assertSame([
+			'named-arguments.php:6 Handler Example\Named\handle() for hook "wp_ajax_example_named" never reaches a capability check, so any logged-in user can run it.',
+			'named-arguments.php:7 Handler Example\Named\read_body() for hook "admin_init" reads request input and writes data, but never reaches a capability check.',
+		], $this->errorsFor(['named-arguments.php']));
+	}
 }

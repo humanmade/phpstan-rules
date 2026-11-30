@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace HM\PHPStan\LocalizeScript;
 
+use HM\PHPStan\CallArguments;
 use HM\PHPStan\RequestHandler\CallAnalyser;
 use PhpParser\Node;
 use PhpParser\Node\Expr\FuncCall;
@@ -43,8 +44,8 @@ final class LocalizeScriptCollector implements Collector
 			return null;
 		}
 
-		$args = $node->getArgs();
-		if (count($args) < 2) {
+		$args = CallArguments::ofFunction($node, $scope, $this->reflectionProvider);
+		if ($args === null || count($args) < 2) {
 			return null;
 		}
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace HM\PHPStan\RequestHandler;
 
+use HM\PHPStan\CallArguments;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\BinaryOp\Concat;
@@ -362,12 +363,12 @@ final class CallAnalyser
 
 	private function readsPhpInput(string $key, FuncCall $call, Scope $scope): bool
 	{
-		if ($key !== 'file_get_contents' || $call->isFirstClassCallable()) {
+		if ($key !== 'file_get_contents') {
 			return false;
 		}
 
-		$args = $call->getArgs();
-		if ($args === []) {
+		$args = CallArguments::ofFunction($call, $scope, $this->reflectionProvider);
+		if ($args === null || $args === []) {
 			return false;
 		}
 

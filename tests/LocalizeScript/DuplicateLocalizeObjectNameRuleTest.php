@@ -77,6 +77,14 @@ final class DuplicateLocalizeObjectNameRuleTest extends RuleTestCase
 		$this->assertSame([], $this->errorsFor(['union-handle.php']));
 	}
 
+	public function testNamedArguments(): void
+	{
+		$this->assertSame([
+			'named-arguments.php:6 wp_localize_script() object name "namedVars" is also used for script handle "named-two". The last script printed replaces the others\' data.',
+			'named-arguments.php:7 wp_localize_script() object name "namedVars" is also used for script handle "named-one". The last script printed replaces the others\' data.',
+		], $this->errorsFor(['named-arguments.php']));
+	}
+
 	/**
 	 * @param list<string> $fixtures
 	 * @return list<string>
