@@ -10,8 +10,9 @@ use PHPStan\Node\CollectedDataNode;
  * Joins hook registrations, handler definitions and the call graph, and returns the
  * request handlers that were fully analysed, with the facts their code reaches.
  *
- * A handler is left out when its code isn't analysed, when anything it reaches is
- * unknown, or when its hook has a public `nopriv` twin.
+ * A handler is left out when its code isn't analysed, when a call near it is unknown,
+ * when its hook has a public `nopriv` twin, or when a handler on a public hook can
+ * reach it.
  *
  * @phpstan-import-type HookRegistration from HookRegistrationCollector
  * @phpstan-import-type CallRecord from CallGraphCollector
@@ -47,32 +48,37 @@ final class HandlerScanner
 		}
 
 		$publicHooks = [];
+		$publicRoots = [];
 		$registrations = [];
 		foreach ($data->get(HookRegistrationCollector::class) as $file => $records) {
 			foreach ($records as $registration) {
-				if ($this->config->isPublicHook($registration['hook'])) {
-					$publicHooks[$registration['hook']] = true;
-					continue;
-				}
-
 				$handler = $registration['handler'];
-				if ($handler === null) {
-					continue;
-				}
-
-				if (str_starts_with($handler['id'], 'c:')) {
+				if ($handler !== null && str_starts_with($handler['id'], 'c:')) {
 					$graph->addDefinition($handler['id']);
 				}
 
-				$registrations[] = [$file, $registration, $handler];
+				if ($this->config->isPublicHook($registration['hook'])) {
+					$publicHooks[$registration['hook']] = true;
+					if ($handler !== null) {
+						$publicRoots[] = $handler['id'];
+					}
+
+					continue;
+				}
+
+				if ($handler !== null) {
+					$registrations[] = [$file, $registration, $handler];
+				}
 			}
 		}
+
+		$publiclyReachable = $graph->reachableFrom($publicRoots);
 
 		$scanned = [];
 		foreach ($registrations as [$file, $registration, $handler]) {
 			$kind = $this->config->hookKind($registration['hook']);
 			$twin = $this->config->publicTwin($registration['hook']);
-			if ($kind === null || ($twin !== null && isset($publicHooks[$twin]))) {
+			if ($kind === null || isset($publiclyReachable[$handler['id']]) || ($twin !== null && isset($publicHooks[$twin]))) {
 				continue;
 			}
 

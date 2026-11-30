@@ -65,4 +65,12 @@ final class MissingNonceRuleTest extends RequestHandlerTestCase
 			'closure-typed-call.php:12 Handler closure for hook "admin_init" writes data, but never reaches a nonce check.',
 		], $this->errorsFor(['closure-typed-call.php']));
 	}
+
+	public function testHandlerAlsoRunByAPublicHookIsPublic(): void
+	{
+		$message = 'csv-export.php:6 Handler Example\Csv\export() for hook "wp_ajax_example_export_csv" writes data, but never reaches a nonce check.';
+
+		$this->assertSame([$message], $this->errorsFor(['csv-export.php']));
+		$this->assertSame([], $this->errorsFor(['csv-export.php', 'csv-public.php']));
+	}
 }

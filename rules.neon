@@ -10,6 +10,14 @@ parameters:
 				- save_post
 				- save_post_*
 				- edit_post
+			publicHooks:
+				- wp_ajax_nopriv_*
+				- admin_post_nopriv_*
+				- init
+				- wp_loaded
+				- parse_request
+				- wp
+				- template_redirect
 			capabilityChecks:
 				- current_user_can
 				- user_can
@@ -97,6 +105,7 @@ parametersSchema:
 		requestHandlers: structure([
 			alwaysCapabilityHooks: listOf(string()),
 			inputWriteHooks: listOf(string()),
+			publicHooks: listOf(string()),
 			capabilityChecks: listOf(string()),
 			nonceChecks: listOf(string()),
 			writeFunctions: listOf(string())
@@ -113,6 +122,7 @@ services:
 		arguments:
 			alwaysCapabilityHooks: %hmPhpstan.requestHandlers.alwaysCapabilityHooks%
 			inputWriteHooks: %hmPhpstan.requestHandlers.inputWriteHooks%
+			publicHooks: %hmPhpstan.requestHandlers.publicHooks%
 			capabilityChecks: %hmPhpstan.requestHandlers.capabilityChecks%
 			nonceChecks: %hmPhpstan.requestHandlers.nonceChecks%
 			writeFunctions: %hmPhpstan.requestHandlers.writeFunctions%

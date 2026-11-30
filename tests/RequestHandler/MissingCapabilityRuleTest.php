@@ -115,6 +115,7 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 		$this->config = new RequestHandlerConfig(
 			['wp_ajax_*', 'admin_post_*'],
 			['admin_init'],
+			[],
 			['current_user_can', '\Example\Auth::require_admin'],
 			['check_ajax_referer'],
 			['update_option'],
@@ -186,5 +187,21 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 		$this->assertSame([
 			'two-closures.php:6 Handler closure for hook "admin_init" reads request input and writes data, but never reaches a capability check.',
 		], $this->errorsFor(['two-closures.php']));
+	}
+
+	public function testHandlerAlsoRunByAPublicHookIsPublic(): void
+	{
+		$message = 'csv-export.php:6 Handler Example\Csv\export() for hook "wp_ajax_example_export_csv" never reaches a capability check, so any logged-in user can run it.';
+
+		$this->assertSame([$message], $this->errorsFor(['csv-export.php']));
+		$this->assertSame([], $this->errorsFor(['csv-export.php', 'csv-public.php']));
+	}
+
+	public function testInputWriteHandlerAlsoRunByInitIsPublic(): void
+	{
+		$message = 'csv-admin.php:6 Handler Example\Csv\export_admin() for hook "admin_init" reads request input and writes data, but never reaches a capability check.';
+
+		$this->assertSame([$message], $this->errorsFor(['csv-admin.php']));
+		$this->assertSame([], $this->errorsFor(['csv-admin.php', 'csv-admin-init.php']));
 	}
 }

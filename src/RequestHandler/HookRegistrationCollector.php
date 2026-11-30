@@ -13,7 +13,7 @@ use PHPStan\Reflection\ReflectionProvider;
 
 /**
  * Records add_action() and add_filter() calls whose hook name is a known string and is
- * either a request handler hook or a public `nopriv` hook.
+ * either a request handler hook or a public hook.
  *
  * The handler is null when the callback can't be resolved.
  *
@@ -58,11 +58,7 @@ final class HookRegistrationCollector implements Collector
 
 		$hook = $hooks[0]->getValue();
 		$record = ['hook' => $hook, 'handler' => null, 'line' => $node->getStartLine()];
-		if ($this->config->isPublicHook($hook)) {
-			return $record;
-		}
-
-		if ($this->config->hookKind($hook) === null) {
+		if (! $this->config->isPublicHook($hook) && $this->config->hookKind($hook) === null) {
 			return null;
 		}
 

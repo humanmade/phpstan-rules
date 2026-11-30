@@ -130,4 +130,30 @@ final class CallGraph
 
 		return ['facts' => $facts, 'unknown' => $unknown];
 	}
+
+	/**
+	 * Every analysed node reachable from the roots, at any depth and whether or not
+	 * calls along the way are unknown. The roots themselves are included.
+	 *
+	 * @param list<string> $roots
+	 * @return array<string, true>
+	 */
+	public function reachableFrom(array $roots): array
+	{
+		$visited = [];
+		$queue = $roots;
+		while ($queue !== []) {
+			$id = array_shift($queue);
+			if (isset($visited[$id]) || ! isset($this->defined[$id])) {
+				continue;
+			}
+
+			$visited[$id] = true;
+			foreach (array_keys($this->nodes[$id]['callees'] ?? []) as $callee) {
+				$queue[] = $callee;
+			}
+		}
+
+		return $visited;
+	}
 }

@@ -17,7 +17,7 @@ final class RequestHandlerConfig
 	public const HOOK_ALWAYS_CAPABILITY = 'always';
 	public const HOOK_INPUT_WRITE = 'input';
 
-	private const PUBLIC_HOOK_PREFIXES = ['wp_ajax_nopriv_', 'admin_post_nopriv_'];
+	private const NOPRIV_HOOK_PREFIXES = ['wp_ajax_nopriv_', 'admin_post_nopriv_'];
 
 	/** @var list<string> */
 	private array $capabilityChecks;
@@ -31,6 +31,7 @@ final class RequestHandlerConfig
 	/**
 	 * @param list<string> $alwaysCapabilityHooks
 	 * @param list<string> $inputWriteHooks
+	 * @param list<string> $publicHooks
 	 * @param list<string> $capabilityChecks
 	 * @param list<string> $nonceChecks
 	 * @param list<string> $writeFunctions
@@ -38,6 +39,7 @@ final class RequestHandlerConfig
 	public function __construct(
 		private array $alwaysCapabilityHooks,
 		private array $inputWriteHooks,
+		private array $publicHooks,
 		array $capabilityChecks,
 		array $nonceChecks,
 		array $writeFunctions,
@@ -52,7 +54,7 @@ final class RequestHandlerConfig
 	 */
 	public function hookKind(string $hook): ?string
 	{
-		if ($this->isPublicHook($hook)) {
+		if (self::isNoprivHook($hook)) {
 			return null;
 		}
 
@@ -68,17 +70,12 @@ final class RequestHandlerConfig
 	}
 
 	/**
-	 * Whether the hook is a `wp_ajax_nopriv_*` or `admin_post_nopriv_*` hook.
+	 * Whether the hook runs for visitors who aren't logged in: a `nopriv` hook, or one
+	 * matching the public hooks list.
 	 */
 	public function isPublicHook(string $hook): bool
 	{
-		foreach (self::PUBLIC_HOOK_PREFIXES as $prefix) {
-			if (str_starts_with($hook, $prefix)) {
-				return true;
-			}
-		}
-
-		return false;
+		return self::isNoprivHook($hook) || self::matchesAny($hook, $this->publicHooks);
 	}
 
 	/**
@@ -117,6 +114,17 @@ final class RequestHandlerConfig
 	public function isWriteFunction(string $key): bool
 	{
 		return in_array($key, $this->writeFunctions, true);
+	}
+
+	private static function isNoprivHook(string $hook): bool
+	{
+		foreach (self::NOPRIV_HOOK_PREFIXES as $prefix) {
+			if (str_starts_with($hook, $prefix)) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
