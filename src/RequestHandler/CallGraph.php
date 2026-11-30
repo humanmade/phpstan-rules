@@ -18,10 +18,13 @@ final class CallGraph
 	public const WRITE = 'write';
 	public const INPUT = 'input';
 
+	private const FULL = 'full';
+	private const CHECKS_ONLY = 'checks';
+
 	/** @var array<string, true> */
 	private array $defined = [];
 
-	/** @var array<string, array{callees: array<string, true>, facts: array<string, true>, unknown: bool}> */
+	/** @var array<string, array{callees: array<string, true>, checkEdges: array<string, true>, facts: array<string, true>, unknown: bool}> */
 	private array $nodes = [];
 
 	public function addDefinition(string $id): void
@@ -35,7 +38,7 @@ final class CallGraph
 	 */
 	public function addRecord(string $id, array $callees, array $facts, bool $unknown): void
 	{
-		$node = $this->nodes[$id] ?? ['callees' => [], 'facts' => [], 'unknown' => false];
+		$node = $this->nodes[$id] ?? self::emptyNode();
 		foreach ($callees as $callee) {
 			$node['callees'][$callee] = true;
 		}
@@ -52,8 +55,9 @@ final class CallGraph
 	 * Records a call or input read made inside a function and the closures within it.
 	 *
 	 * The innermost closure, or the function when there is none, gets everything. Every
-	 * outer scope only gets the capability and nonce checks, since a check in a nested
-	 * closure may well run for its parent.
+	 * outer scope gets a checks-only edge to the innermost closure: a check in a nested
+	 * closure may well run for its parent, but its writes and input reads are not the
+	 * parent's.
 	 *
 	 * @param list<string> $closures Closure ids, outermost first.
 	 * @param list<string> $callees
@@ -69,18 +73,19 @@ final class CallGraph
 			return;
 		}
 
-		$checks = array_values(array_intersect($facts, [self::CAPABILITY, self::NONCE]));
-		$innermost = array_key_last($closures);
-		foreach ($closures as $index => $closure) {
-			if ($index === $innermost) {
-				$this->addRecord($closure, $callees, $facts, $unknown);
-			} else {
-				$this->addRecord($closure, [], $checks, false);
-			}
+		$innermost = array_pop($closures);
+		$this->addDefinition($innermost);
+		$this->addRecord($innermost, $callees, $facts, $unknown);
+
+		$outer = $caller === null ? $closures : [...$closures, $caller];
+		foreach ($closures as $closure) {
+			$this->addDefinition($closure);
 		}
 
-		if ($caller !== null) {
-			$this->addRecord($caller, [], $checks, false);
+		foreach ($outer as $id) {
+			$node = $this->nodes[$id] ?? self::emptyNode();
+			$node['checkEdges'][$innermost] = true;
+			$this->nodes[$id] = $node;
 		}
 	}
 
@@ -93,7 +98,9 @@ final class CallGraph
 	/**
 	 * Follows calls from a node, once per node.
 	 *
-	 * Facts count at any depth. `unknown` is true only when the start node, or a
+	 * A node reached only through a checks-only edge, and everything reached from it,
+	 * contributes capability and nonce checks but no writes or input reads. Facts count
+	 * at any depth. `unknown` is true only when the start node, or a
 	 * function it calls directly, makes a call that cannot be followed.
 	 *
 	 * @return array{facts: array<string, true>, unknown: bool}|null Null when the start node is not analysed.
@@ -106,24 +113,28 @@ final class CallGraph
 
 		$facts = [];
 		$unknown = false;
-		$visited = [$start => true];
-		$queue = [[$start, 0]];
+		$visited = [];
+		$queue = [[$start, 0, false]];
 		while ($queue !== []) {
-			[$id, $depth] = array_shift($queue);
-			$node = $this->nodes[$id] ?? ['callees' => [], 'facts' => [], 'unknown' => false];
-			$facts += $node['facts'];
+			[$id, $depth, $checksOnly] = array_shift($queue);
+			if (isset($visited[$id]) && ($visited[$id] === self::FULL || $checksOnly)) {
+				continue;
+			}
+
+			$visited[$id] = $checksOnly ? self::CHECKS_ONLY : self::FULL;
+			$node = $this->nodes[$id] ?? self::emptyNode();
+			$facts += $checksOnly ? array_intersect_key($node['facts'], [self::CAPABILITY => true, self::NONCE => true]) : $node['facts'];
 			$countsUnknown = $depth <= self::UNKNOWN_CALL_DEPTH;
 			$unknown = $unknown || ($countsUnknown && $node['unknown']);
 
-			foreach (array_keys($node['callees']) as $callee) {
-				if (! isset($this->defined[$callee])) {
-					$unknown = $unknown || $countsUnknown;
-					continue;
-				}
+			foreach ([[$node['callees'], $checksOnly], [$node['checkEdges'], true]] as [$edges, $edgeChecksOnly]) {
+				foreach (array_keys($edges) as $callee) {
+					if (! isset($this->defined[$callee])) {
+						$unknown = $unknown || $countsUnknown;
+						continue;
+					}
 
-				if (! isset($visited[$callee])) {
-					$visited[$callee] = true;
-					$queue[] = [$callee, $depth + 1];
+					$queue[] = [$callee, $depth + 1, $edgeChecksOnly];
 				}
 			}
 		}
@@ -149,11 +160,20 @@ final class CallGraph
 			}
 
 			$visited[$id] = true;
-			foreach (array_keys($this->nodes[$id]['callees'] ?? []) as $callee) {
+			$node = $this->nodes[$id] ?? self::emptyNode();
+			foreach (array_keys($node['callees'] + $node['checkEdges']) as $callee) {
 				$queue[] = $callee;
 			}
 		}
 
 		return $visited;
+	}
+
+	/**
+	 * @return array{callees: array<string, true>, checkEdges: array<string, true>, facts: array<string, true>, unknown: bool}
+	 */
+	private static function emptyNode(): array
+	{
+		return ['callees' => [], 'checkEdges' => [], 'facts' => [], 'unknown' => false];
 	}
 }

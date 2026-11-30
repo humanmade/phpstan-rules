@@ -204,4 +204,19 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 		$this->assertSame([$message], $this->errorsFor(['csv-admin.php']));
 		$this->assertSame([], $this->errorsFor(['csv-admin.php', 'csv-admin-init.php']));
 	}
+
+	public function testCapabilityCheckInAFunctionCalledFromANestedClosure(): void
+	{
+		$this->assertSame([], $this->errorsFor(['nested-closure-callee.php']));
+	}
+
+	public function testUnknownCallInANestedClosureStaysSilent(): void
+	{
+		$this->assertSame([], $this->errorsFor(['nested-closure-unknown.php']));
+	}
+
+	public function testHandlerCalledFromANestedClosureOfAPublicHandlerIsPublic(): void
+	{
+		$this->assertSame([], $this->errorsFor(['nested-public.php']));
+	}
 }
