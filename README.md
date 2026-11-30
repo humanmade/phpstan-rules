@@ -8,10 +8,11 @@ PHPStan rules for WordPress projects. They find problems that need type informat
 composer require --dev humanmade/phpstan-rules
 ```
 
-With [phpstan/extension-installer](https://github.com/phpstan/extension-installer) the rules load automatically. Without it, add this to your `phpstan.neon`:
+With [phpstan/extension-installer](https://github.com/phpstan/extension-installer) the rules load automatically. Without it, add both extensions to your `phpstan.neon`:
 
 ```neon
 includes:
+	- vendor/szepeviktor/phpstan-wordpress/extension.neon
 	- vendor/humanmade/phpstan-rules/extension.neon
 ```
 
@@ -46,23 +47,25 @@ A nonce proves that the request came from your page. It does not prove that the 
 The rule checks these handlers:
 
 - `wp_ajax_{action}` and `admin_post_{action}`. It skips the `nopriv` versions, and it skips an action that is also registered as `nopriv`, because that action is public on purpose.
-- `admin_init`, `save_post`, `save_post_{post_type}` and `edit_post`. It checks these only when the handler reads request input (`$_POST`, `$_GET`, `$_REQUEST`, `$_FILES`, `filter_input()` or `php://input`) and writes data.
+- `admin_init`. It checks this hook only when the handler reads request input (`$_POST`, `$_GET`, `$_REQUEST`, `$_FILES`, `filter_input()` or `php://input`) and writes data. `admin_init` also runs for logged-out requests to `admin-ajax.php`, so a handler there without a check can be run by anyone.
+
+You can add `save_post`, `save_post_{post_type}` and `edit_post` to `inputWriteHooks`, as shown under [Configuration](#configuration). They are off by default because when a post is saved from the editor, WordPress has already checked the nonce and the `edit_post` capability. The rule still finds meta-box handlers that skip WordPress's guidance to check both.
 
 It also skips a handler that a public hook runs too, for example a function that `template_redirect` also calls to serve the same export publicly. The public hooks are the `nopriv` hooks, `init`, `wp_loaded`, `parse_request`, `wp` and `template_redirect`.
 
-The handler passes when it calls `current_user_can()`, or a similar function, itself or in any function it calls. The hook, the handler and the check can be in different files. Callbacks can be function names, `[ $this, 'method' ]`, `[ Foo::class, 'method' ]`, `'Foo::method'`, closures or first-class callables.
+The handler passes when it calls `current_user_can()`, or a similar function, itself or in any function it calls. Checks inside closures the handler creates count too, as do checks in a subclass that overrides a method the handler calls. A check made directly in the function that registers the hook also counts, such as `if ( ! current_user_can( 'manage_options' ) ) { return; }` before the `add_action()` call. The hook, the handler and the check can be in different files. Callbacks can be function names, `[ $this, 'method' ]`, `[ Foo::class, 'method' ]`, `'Foo::method'`, closures or first-class callables.
 
 ### Request handlers that write must check a nonce
 
 ```php
-add_action( 'save_post', 'example_save_meta' );
+add_action( 'admin_post_example_save', 'example_save' );
 
-function example_save_meta( $post_id ) {
-	if ( ! current_user_can( 'edit_post', $post_id ) ) {
-		return;
+function example_save() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die();
 	}
-	// No nonce, so another site can make an editor's browser send this request.
-	update_post_meta( $post_id, 'example', sanitize_text_field( $_POST['example'] ) );
+	// No nonce, so another site can make an admin's browser send this request.
+	update_option( 'example', sanitize_text_field( $_POST['example'] ) );
 }
 ```
 
@@ -80,7 +83,7 @@ register_rest_route( 'example/v1', '/items', [
 
 `hm.restRoute.missingPermissionCallback` reports a route with no `permission_callback`. WordPress then lets anyone call the route, and it only logs a notice.
 
-`hm.restRoute.publicWrite` reports a route that accepts `POST`, `PUT`, `PATCH` or `DELETE` when its permission callback always returns `true`. That includes `'__return_true'`, `fn () => true`, and a closure that only returns `true`. A public read route is fine.
+`hm.restRoute.publicWrite` reports a route that accepts `POST`, `PUT`, `PATCH` or `DELETE` when its permission callback always returns `true`. That includes `'__return_true'`, `fn () => true`, and a closure that only returns `true`. It also includes a callback that calls `wp_send_json_error()` to stop the request and otherwise returns `true`. Return `false` or a `WP_Error` from the permission callback instead. A public read route is fine.
 
 ### wp_localize_script() object names must be unique
 
@@ -121,16 +124,20 @@ parameters:
 				- 'Example\Security\verify_request'
 			writeFunctions:
 				- 'Example\Store\save'
+			inputWriteHooks:
+				- save_post
+				- save_post_*
+				- edit_post
 ```
 
 | Parameter | Default |
 |---|---|
 | `alwaysCapabilityHooks` | `wp_ajax_*`, `admin_post_*` |
 | `publicHooks` | `wp_ajax_nopriv_*`, `admin_post_nopriv_*`, `init`, `wp_loaded`, `parse_request`, `wp`, `template_redirect` |
-| `inputWriteHooks` | `admin_init`, `save_post`, `save_post_*`, `edit_post` |
-| `capabilityChecks` | `current_user_can`, `user_can`, `current_user_can_for_site`, `current_user_can_for_blog`, `author_can`, `is_super_admin` |
+| `inputWriteHooks` | `admin_init` |
+| `capabilityChecks` | `current_user_can`, `user_can`, `current_user_can_for_site`, `current_user_can_for_blog`, `author_can`, `is_super_admin`, `WP_User::has_cap` |
 | `nonceChecks` | `wp_verify_nonce`, `check_admin_referer`, `check_ajax_referer` |
-| `writeFunctions` | Option, meta, post, term, user and comment writes, file writes, `wp_mail()` and `wp_remote_post()`. See `rules.neon` for the full list. `$wpdb` writes always count. |
+| `writeFunctions` | Option, meta, post, term, user and comment writes, file writes, `wp_mail()` and `wp_remote_post()`. See `rules.neon` for the full list. `$wpdb->insert()`, `update()`, `delete()` and `replace()` always count. `$wpdb->query()` counts unless its SQL is a known `SELECT`, `SHOW`, `DESCRIBE` or `EXPLAIN`. |
 
 Turn a rule off with its identifier:
 
