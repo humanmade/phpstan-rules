@@ -31,7 +31,7 @@ final class MissingNonceRule implements Rule
 
 	public function processNode(Node $node, Scope $scope): array
 	{
-		$errors = [];
+		$failing = [];
 		foreach ($this->scanner->scan($node) as $handler) {
 			$facts = $handler['facts'];
 			if (isset($facts[CallGraph::NONCE]) || ! isset($facts[CallGraph::WRITE])) {
@@ -42,7 +42,15 @@ final class MissingNonceRule implements Rule
 				continue;
 			}
 
-			$errors[] = RuleErrorBuilder::message(sprintf('Handler %s for hook "%s" writes data, but never reaches a nonce check.', $handler['handler'], $handler['hook']))
+			$failing[$handler['site']][sprintf('Handler %s for hook "%s" writes data, but never reaches a nonce check.', $handler['handler'], $handler['hook'])] = $handler;
+		}
+
+		$errors = [];
+		foreach ($failing as $byMessage) {
+			ksort($byMessage);
+			$message = (string) array_key_first($byMessage);
+			$handler = $byMessage[$message];
+			$errors[$handler['file'] . ':' . $handler['line'] . ':' . $message] = RuleErrorBuilder::message($message)
 				->file($handler['file'])
 				->line($handler['line'])
 				->identifier('hm.requestHandler.missingNonce')
@@ -50,6 +58,6 @@ final class MissingNonceRule implements Rule
 				->build();
 		}
 
-		return $errors;
+		return array_values($errors);
 	}
 }

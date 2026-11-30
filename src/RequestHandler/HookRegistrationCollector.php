@@ -22,7 +22,7 @@ use PHPStan\Type\Constant\ConstantStringType;
  * method or closure the registration is written in.
  *
  * @phpstan-import-type Handler from CallbackResolver
- * @phpstan-type HookRegistration array{hooks: non-empty-list<string>, handler: Handler|null, scope: string|null, file: string, line: int}
+ * @phpstan-type HookRegistration array{hooks: non-empty-list<string>, handler: Handler|null, scope: string|null, file: string, line: int, position: int}
  * @implements Collector<FuncCall, HookRegistration>
  */
 final class HookRegistrationCollector implements Collector
@@ -68,7 +68,7 @@ final class HookRegistrationCollector implements Collector
 			return null;
 		}
 
-		$record = ['hooks' => $hooks, 'handler' => null, 'scope' => $this->registeringScope($node, $scope), 'file' => CallAnalyser::scopeFile($scope), 'line' => $node->getStartLine()];
+		$record = ['hooks' => $hooks, 'handler' => null, 'scope' => $this->registeringScope($node, $scope), 'file' => CallAnalyser::scopeFile($scope), 'line' => $node->getStartLine(), 'position' => $node->getStartFilePos()];
 		$record['handler'] = $this->callbackResolver->resolve($args[1]->value, $scope);
 
 		return $record;

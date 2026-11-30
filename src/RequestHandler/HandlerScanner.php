@@ -17,7 +17,7 @@ use PHPStan\Node\CollectedDataNode;
  *
  * @phpstan-import-type HookRegistration from HookRegistrationCollector
  * @phpstan-import-type CallRecord from CallGraphCollector
- * @phpstan-type ScannedHandler array{file: string, line: int, hook: string, handler: string, kind: RequestHandlerConfig::HOOK_*, facts: array<string, true>}
+ * @phpstan-type ScannedHandler array{site: string, file: string, line: int, hook: string, handler: string, kind: RequestHandlerConfig::HOOK_*, facts: array<string, true>}
  */
 final class HandlerScanner
 {
@@ -27,7 +27,10 @@ final class HandlerScanner
 	}
 
 	/**
-	 * @return list<ScannedHandler>
+	 * A trait method that registers a hook gives one record per using class, all with the
+ * same site. The rules report a site once, if any of its records lacks the check.
+ *
+ * @return list<ScannedHandler>
 	 */
 	public function scan(CollectedDataNode $data): array
 	{
@@ -95,7 +98,8 @@ final class HandlerScanner
 
 			$gate = $registration['scope'] === null ? [] : array_intersect_key($graph->directFacts($registration['scope']), [CallGraph::CAPABILITY => true, CallGraph::NONCE => true]);
 
-			$scanned[$registration['file'] . ':' . $registration['line'] . ':' . $hook] ??= [
+			$scanned[] = [
+				'site' => $registration['file'] . ':' . $registration['position'] . ':' . $hook,
 				'file' => $registration['file'],
 				'line' => $registration['line'],
 				'hook' => $hook,
@@ -105,6 +109,6 @@ final class HandlerScanner
 			];
 		}
 
-		return array_values($scanned);
+		return $scanned;
 	}
 }

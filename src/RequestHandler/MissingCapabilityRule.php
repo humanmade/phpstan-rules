@@ -32,7 +32,7 @@ final class MissingCapabilityRule implements Rule
 
 	public function processNode(Node $node, Scope $scope): array
 	{
-		$errors = [];
+		$failing = [];
 		foreach ($this->scanner->scan($node) as $handler) {
 			$facts = $handler['facts'];
 			if (isset($facts[CallGraph::CAPABILITY])) {
@@ -47,7 +47,15 @@ final class MissingCapabilityRule implements Rule
 				continue;
 			}
 
-			$errors[] = RuleErrorBuilder::message(sprintf($message, $handler['handler'], $handler['hook']))
+			$failing[$handler['site']][sprintf($message, $handler['handler'], $handler['hook'])] = $handler;
+		}
+
+		$errors = [];
+		foreach ($failing as $byMessage) {
+			ksort($byMessage);
+			$message = (string) array_key_first($byMessage);
+			$handler = $byMessage[$message];
+			$errors[$handler['file'] . ':' . $handler['line'] . ':' . $message] = RuleErrorBuilder::message($message)
 				->file($handler['file'])
 				->line($handler['line'])
 				->identifier('hm.requestHandler.missingCapability')
@@ -55,6 +63,6 @@ final class MissingCapabilityRule implements Rule
 				->build();
 		}
 
-		return $errors;
+		return array_values($errors);
 	}
 }

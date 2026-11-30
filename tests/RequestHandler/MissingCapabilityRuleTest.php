@@ -295,4 +295,21 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 			'registered-closures.php:7 Handler closure for hook "wp_ajax_example_registered_inner" never reaches a capability check, so any logged-in user can run it.',
 		], $this->errorsFor(['registered-closures.php']));
 	}
+
+	public function testTraitUsedByGuardedAndOpenClassesReportsInEitherOrder(): void
+	{
+		$this->assertSame([
+			'trait-split.php:7 Handler Example\TraitSplit\OpenHandler::handle() for hook "wp_ajax_example_trait_split" never reaches a capability check, so any logged-in user can run it.',
+		], $this->errorsFor(['trait-split.php']));
+		$this->assertSame([
+			'trait-split-reversed.php:7 Handler Example\TraitSplitReversed\OpenHandler::handle() for hook "wp_ajax_example_trait_split_reversed" never reaches a capability check, so any logged-in user can run it.',
+		], $this->errorsFor(['trait-split-reversed.php']));
+	}
+
+	public function testTwoCallbacksOnOneLineAndHook(): void
+	{
+		$this->assertSame([
+			'same-line-registrations.php:6 Handler Example\Pair\open() for hook "wp_ajax_example_pair" never reaches a capability check, so any logged-in user can run it.',
+		], $this->errorsFor(['same-line-registrations.php']));
+	}
 }
