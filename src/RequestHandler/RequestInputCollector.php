@@ -10,7 +10,7 @@ use PHPStan\Analyser\Scope;
 use PHPStan\Collectors\Collector;
 
 /**
- * Records reads of `$_POST`, `$_GET`, `$_REQUEST` and `$_FILES` inside a named function or method.
+ * Records reads of `$_POST`, `$_GET`, `$_REQUEST` and `$_FILES`, but not assignments to them, inside a named function or method.
  *
  * @phpstan-import-type CallRecord from CallGraphCollector
  * @implements Collector<Variable, CallRecord>
@@ -29,7 +29,7 @@ final class RequestInputCollector implements Collector
 
 	public function processNode(Node $node, Scope $scope): ?array
 	{
-		if (! CallAnalyser::isRequestVariable($node)) {
+		if (! CallAnalyser::isRequestVariable($node) || $node->getAttribute(EnclosingClosureVisitor::SUPERGLOBAL_WRITE_ATTRIBUTE) === true) {
 			return null;
 		}
 

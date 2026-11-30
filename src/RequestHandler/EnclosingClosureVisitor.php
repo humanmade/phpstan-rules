@@ -5,10 +5,16 @@ declare(strict_types=1);
 namespace HM\PHPStan\RequestHandler;
 
 use PhpParser\Node;
+use PhpParser\Node\Expr\ArrayDimFetch;
 use PhpParser\Node\Expr\ArrowFunction;
+use PhpParser\Node\Expr\Assign;
+use PhpParser\Node\Expr\AssignOp;
+use PhpParser\Node\Expr\AssignRef;
 use PhpParser\Node\Expr\Closure;
+use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\Function_;
+use PhpParser\Node\Stmt\Unset_;
 use PhpParser\NodeVisitorAbstract;
 
 /**
@@ -17,11 +23,13 @@ use PhpParser\NodeVisitorAbstract;
  * starts a new list, since its code doesn't run as part of the closure.
  *
  * Collectors read the tag to tell which closure a call or input read belongs to, since
- * the scope only names the enclosing function.
+ * the scope only names the enclosing function. It also tags request superglobals that
+ * are assigned to or unset.
  */
 final class EnclosingClosureVisitor extends NodeVisitorAbstract
 {
 	public const ATTRIBUTE = 'hmEnclosingClosures';
+	public const SUPERGLOBAL_WRITE_ATTRIBUTE = 'hmSuperglobalWrite';
 
 	/** @var list<int> */
 	private array $closures = [];
@@ -43,6 +51,14 @@ final class EnclosingClosureVisitor extends NodeVisitorAbstract
 			$node->setAttribute(self::ATTRIBUTE, $this->closures);
 		}
 
+		if ($node instanceof Assign || $node instanceof AssignOp || $node instanceof AssignRef) {
+			$this->tagSuperglobalTarget($node->var);
+		} elseif ($node instanceof Unset_) {
+			foreach ($node->vars as $var) {
+				$this->tagSuperglobalTarget($var);
+			}
+		}
+
 		if ($node instanceof Closure || $node instanceof ArrowFunction) {
 			$this->closures[] = $node->getStartFilePos();
 		} elseif ($node instanceof ClassLike || $node instanceof Function_) {
@@ -62,5 +78,20 @@ final class EnclosingClosureVisitor extends NodeVisitorAbstract
 		}
 
 		return null;
+	}
+
+	/**
+	 * Marks a request superglobal that is assigned to or unset, such as `$_POST` in
+	 * `$_POST['key'] = 1`, so it isn't taken for a read of request input.
+	 */
+	private function tagSuperglobalTarget(Node $target): void
+	{
+		while ($target instanceof ArrayDimFetch) {
+			$target = $target->var;
+		}
+
+		if ($target instanceof Variable && CallAnalyser::isRequestVariable($target)) {
+			$target->setAttribute(self::SUPERGLOBAL_WRITE_ATTRIBUTE, true);
+		}
 	}
 }

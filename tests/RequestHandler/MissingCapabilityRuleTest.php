@@ -264,4 +264,9 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 	{
 		$this->assertSame([], $this->errorsFor(['union-public-hook.php']));
 	}
+
+	public function testAssigningToASuperglobalIsNotReadingInput(): void
+	{
+		$this->assertSame([], $this->errorsFor(['superglobal-assignment.php']));
+	}
 }
