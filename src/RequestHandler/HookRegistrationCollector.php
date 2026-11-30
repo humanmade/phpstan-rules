@@ -18,7 +18,7 @@ use PHPStan\Reflection\ReflectionProvider;
  * The handler is null when the callback can't be resolved.
  *
  * @phpstan-import-type Handler from CallbackResolver
- * @phpstan-type HookRegistration array{hook: string, handler: Handler|null, line: int}
+ * @phpstan-type HookRegistration array{hook: string, handler: Handler|null, file: string, line: int}
  * @implements Collector<FuncCall, HookRegistration>
  */
 final class HookRegistrationCollector implements Collector
@@ -57,7 +57,7 @@ final class HookRegistrationCollector implements Collector
 		}
 
 		$hook = $hooks[0]->getValue();
-		$record = ['hook' => $hook, 'handler' => null, 'line' => $node->getStartLine()];
+		$record = ['hook' => $hook, 'handler' => null, 'file' => CallAnalyser::scopeFile($scope), 'line' => $node->getStartLine()];
 		if (! $this->config->isPublicHook($hook) && $this->config->hookKind($hook) === null) {
 			return null;
 		}

@@ -50,7 +50,7 @@ final class HandlerScanner
 		$publicHooks = [];
 		$publicRoots = [];
 		$registrations = [];
-		foreach ($data->get(HookRegistrationCollector::class) as $file => $records) {
+		foreach ($data->get(HookRegistrationCollector::class) as $records) {
 			foreach ($records as $registration) {
 				$handler = $registration['handler'];
 				if ($handler !== null && str_starts_with($handler['id'], 'c:')) {
@@ -67,7 +67,7 @@ final class HandlerScanner
 				}
 
 				if ($handler !== null) {
-					$registrations[] = [$file, $registration, $handler];
+					$registrations[] = [$registration, $handler];
 				}
 			}
 		}
@@ -75,7 +75,7 @@ final class HandlerScanner
 		$publiclyReachable = $graph->reachableFrom($publicRoots);
 
 		$scanned = [];
-		foreach ($registrations as [$file, $registration, $handler]) {
+		foreach ($registrations as [$registration, $handler]) {
 			$kind = $this->config->hookKind($registration['hook']);
 			$twin = $this->config->publicTwin($registration['hook']);
 			if ($kind === null || isset($publiclyReachable[$handler['id']]) || ($twin !== null && isset($publicHooks[$twin]))) {
@@ -87,8 +87,8 @@ final class HandlerScanner
 				continue;
 			}
 
-			$scanned[] = [
-				'file' => $file,
+			$scanned[$registration['file'] . ':' . $registration['line'] . ':' . $registration['hook']] ??= [
+				'file' => $registration['file'],
 				'line' => $registration['line'],
 				'hook' => $registration['hook'],
 				'handler' => $handler['label'],
@@ -97,6 +97,6 @@ final class HandlerScanner
 			];
 		}
 
-		return $scanned;
+		return array_values($scanned);
 	}
 }

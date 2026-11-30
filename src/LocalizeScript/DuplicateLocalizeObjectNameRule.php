@@ -31,9 +31,9 @@ final class DuplicateLocalizeObjectNameRule implements Rule
 	{
 		/** @var array<string, list<array{handle: string, objectName: string, file: string, line: int}>> $byScope */
 		$byScope = [];
-		foreach ($node->get(LocalizeScriptCollector::class) as $file => $calls) {
+		foreach ($node->get(LocalizeScriptCollector::class) as $calls) {
 			foreach ($calls as $records) {
-				foreach ($records as [$handle, $objectName, $line, $scopeKey]) {
+				foreach ($records as [$handle, $objectName, $line, $scopeKey, $file]) {
 					$byScope[$file . "\0" . $scopeKey . "\0" . $objectName][] = ['handle' => $handle, 'objectName' => $objectName, 'file' => $file, 'line' => $line];
 				}
 			}
@@ -48,12 +48,13 @@ final class DuplicateLocalizeObjectNameRule implements Rule
 
 			foreach ($calls as $call) {
 				$others = array_values(array_diff($handles, [$call['handle']]));
-				$errors[] = RuleErrorBuilder::message(sprintf(
+				$message = sprintf(
 					'wp_localize_script() object name "%s" is also used for script handle%s %s. The last script printed replaces the others\' data.',
 					$call['objectName'],
 					count($others) === 1 ? '' : 's',
 					implode(', ', array_map(static fn (string $handle): string => '"' . $handle . '"', $others)),
-				))
+				);
+				$errors[$call['file'] . ':' . $call['line'] . ':' . $message] = RuleErrorBuilder::message($message)
 					->file($call['file'])
 					->line($call['line'])
 					->identifier('hm.localizeScript.duplicateObjectName')
@@ -62,6 +63,6 @@ final class DuplicateLocalizeObjectNameRule implements Rule
 			}
 		}
 
-		return $errors;
+		return array_values($errors);
 	}
 }

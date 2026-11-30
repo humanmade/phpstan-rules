@@ -77,11 +77,23 @@ final class CallAnalyser
 		$ids = [];
 		foreach ($positions as $position) {
 			if (is_int($position)) {
-				$ids[] = self::closureId($scope->getFile(), $position);
+				$ids[] = self::closureId(self::scopeFile($scope), $position);
 			}
 		}
 
 		return $ids;
+	}
+
+	/**
+	 * The file the code under analysis is written in, which for a trait method is the
+	 * trait's file rather than the file of the class using it.
+	 */
+	public static function scopeFile(Scope $scope): string
+	{
+		$trait = $scope->isInTrait() ? $scope->getTraitReflection() : null;
+		$file = $trait?->getFileName();
+
+		return is_string($file) ? $file : $scope->getFile();
 	}
 
 	public static function closureId(string $file, int $startFilePos): string

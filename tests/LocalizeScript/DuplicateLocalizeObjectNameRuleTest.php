@@ -24,6 +24,17 @@ final class DuplicateLocalizeObjectNameRuleTest extends RuleTestCase
 		return [new LocalizeScriptCollector($this->createReflectionProvider())];
 	}
 
+	/**
+	 * Loads the trait fixtures so reflection can resolve the classes that use the trait.
+	 */
+	public static function setUpBeforeClass(): void
+	{
+		parent::setUpBeforeClass();
+
+		require_once __DIR__ . '/data/trait-localize.php';
+		require_once __DIR__ . '/data/trait-localize-users.php';
+	}
+
 	public static function getAdditionalConfigFiles(): array
 	{
 		return [
@@ -51,6 +62,14 @@ final class DuplicateLocalizeObjectNameRuleTest extends RuleTestCase
 			'closure-localize.php:7 wp_localize_script() object name "widgetVars" is also used for script handle "widget-b". The last script printed replaces the others\' data.',
 			'closure-localize.php:8 wp_localize_script() object name "widgetVars" is also used for script handle "widget-a". The last script printed replaces the others\' data.',
 		], $this->errorsFor(['closure-localize.php']));
+	}
+
+	public function testTraitCallsAreReportedOnceInTheTraitFile(): void
+	{
+		$this->assertSame([
+			'trait-localize.php:7 wp_localize_script() object name "traitVars" is also used for script handle "trait-two". The last script printed replaces the others\' data.',
+			'trait-localize.php:8 wp_localize_script() object name "traitVars" is also used for script handle "trait-one". The last script printed replaces the others\' data.',
+		], $this->errorsFor(['trait-localize-users.php', 'trait-localize.php']));
 	}
 
 	/**

@@ -36,7 +36,7 @@ final class CallbackResolver
 	public function resolve(Expr $callback, Scope $scope): ?array
 	{
 		if ($callback instanceof Closure || $callback instanceof ArrowFunction) {
-			return ['id' => CallAnalyser::closureId($scope->getFile(), $callback->getStartFilePos()), 'label' => 'closure'];
+			return ['id' => CallAnalyser::closureId(CallAnalyser::scopeFile($scope), $callback->getStartFilePos()), 'label' => 'closure'];
 		}
 
 		if ($callback instanceof FuncCall && $callback->isFirstClassCallable()) {

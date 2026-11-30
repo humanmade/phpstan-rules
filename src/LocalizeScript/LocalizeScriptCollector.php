@@ -15,9 +15,9 @@ use PHPStan\Reflection\ReflectionProvider;
 
 /**
  * Records each wp_localize_script() call whose handle and object name are known strings,
- * with the function, method or closure it sits in.
+ * with the function, method or closure it sits in and the file the call is written in.
  *
- * @implements Collector<FuncCall, list<array{string, string, int, string}>>
+ * @implements Collector<FuncCall, list<array{string, string, int, string, string}>>
  */
 final class LocalizeScriptCollector implements Collector
 {
@@ -51,10 +51,11 @@ final class LocalizeScriptCollector implements Collector
 		$objectNames = $scope->getType($args[1]->value)->getConstantStrings();
 
 		$scopeKey = $this->scopeKey($node, $scope);
+		$file = CallAnalyser::scopeFile($scope);
 		$records = [];
 		foreach ($handles as $handle) {
 			foreach ($objectNames as $objectName) {
-				$records[] = [$handle->getValue(), $objectName->getValue(), $node->getStartLine(), $scopeKey];
+				$records[] = [$handle->getValue(), $objectName->getValue(), $node->getStartLine(), $scopeKey, $file];
 			}
 		}
 

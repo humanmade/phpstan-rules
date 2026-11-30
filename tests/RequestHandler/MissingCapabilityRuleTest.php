@@ -239,4 +239,12 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 			'virtual-dispatch.php:25 Handler Example\Virtual\BaseController::handle_exact() for hook "wp_ajax_example_virtual_exact" never reaches a capability check, so any logged-in user can run it.',
 		], $this->errorsFor(['virtual-dispatch.php']));
 	}
+
+	public function testTraitRegistrationIsReportedOnceInTheTraitFile(): void
+	{
+		$errors = $this->errorsFor(['trait-users.php', 'trait-handler.php']);
+
+		$this->assertCount(1, $errors);
+		$this->assertStringStartsWith('trait-handler.php:7 Handler ', $errors[0]);
+	}
 }
