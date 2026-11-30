@@ -73,4 +73,12 @@ final class MissingNonceRuleTest extends RequestHandlerTestCase
 		$this->assertSame([$message], $this->errorsFor(['csv-export.php']));
 		$this->assertSame([], $this->errorsFor(['csv-export.php', 'csv-public.php']));
 	}
+
+	public function testOnlyQueriesThatMayWriteCountAsWrites(): void
+	{
+		$this->assertSame([
+			'wpdb-queries.php:10 Handler Example\Queries\dynamic() for hook "wp_ajax_example_query_dynamic" writes data, but never reaches a nonce check.',
+			'wpdb-queries.php:9 Handler Example\Queries\write() for hook "wp_ajax_example_query_write" writes data, but never reaches a nonce check.',
+		], $this->errorsFor(['wpdb-queries.php']));
+	}
 }

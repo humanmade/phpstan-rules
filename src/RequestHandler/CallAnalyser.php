@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace HM\PHPStan\RequestHandler;
 
 use PhpParser\Node;
+use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\BinaryOp\Concat;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\Include_;
 use PhpParser\Node\Expr\MethodCall;
@@ -13,11 +15,15 @@ use PhpParser\Node\Expr\NullsafeMethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
+use PhpParser\Node\InterpolatedStringPart;
 use PhpParser\Node\Name;
+use PhpParser\Node\Scalar\InterpolatedString;
+use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt\Class_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\MethodReflection;
 use PHPStan\Reflection\ReflectionProvider;
+use PHPStan\Type\Constant\ConstantStringType;
 
 /**
  * Works out what a single call means for the call graph: which analysed code it may
@@ -192,7 +198,9 @@ final class CallAnalyser
 			$classNames = ['wpdb'];
 		}
 
-		return $this->analyseClasses($classNames, $call->name->toString(), true);
+		$method = $call->name->toString();
+
+		return $this->analyseClasses($classNames, $method, true, strtolower($method) === 'query' && $this->isReadQuery($call, $scope));
 	}
 
 	/**
@@ -233,9 +241,10 @@ final class CallAnalyser
 	/**
 	 * @param list<string> $classNames
 	 * @param bool $virtual Whether a subclass may override the method that runs.
+	 * @param bool $readQuery Whether the call is a database query that only reads.
 	 * @return CallInfo
 	 */
-	private function analyseClasses(array $classNames, string $method, bool $virtual = false): array
+	private function analyseClasses(array $classNames, string $method, bool $virtual = false, bool $readQuery = false): array
 	{
 		if ($classNames === []) {
 			return self::unknown();
@@ -255,7 +264,7 @@ final class CallAnalyser
 				strtolower($class->getName()) . '::' . strtolower($method),
 				strtolower($declaring->getName()) . '::' . strtolower($method),
 			]);
-			if ($class->is('wpdb') && in_array(strtolower($method), self::WPDB_WRITE_METHODS, true)) {
+			if ($class->is('wpdb') && ! $readQuery && in_array(strtolower($method), self::WPDB_WRITE_METHODS, true)) {
 				$facts[] = CallGraph::WRITE;
 			}
 
@@ -295,6 +304,60 @@ final class CallAnalyser
 		}
 
 		return array_values($facts);
+	}
+
+	/**
+	 * Whether the query is a string, or a `prepare()` call on one, that starts with
+	 * SELECT, SHOW, DESCRIBE, DESC or EXPLAIN. Only the literal start is read, so a table
+	 * name interpolated later in the string is fine.
+	 */
+	private function isReadQuery(MethodCall|NullsafeMethodCall $call, Scope $scope): bool
+	{
+		if ($call->isFirstClassCallable() || $call->getArgs() === []) {
+			return false;
+		}
+
+		$query = $call->getArgs()[0]->value;
+		if (($query instanceof MethodCall || $query instanceof NullsafeMethodCall) && $query->name instanceof Identifier && $query->name->toLowerString() === 'prepare') {
+			if ($query->isFirstClassCallable() || $query->getArgs() === []) {
+				return false;
+			}
+
+			$query = $query->getArgs()[0]->value;
+		}
+
+		$beginnings = array_map(static fn (ConstantStringType $string): string => $string->getValue(), $scope->getType($query)->getConstantStrings());
+		if ($beginnings === []) {
+			$beginning = self::leadingLiteral($query);
+			$beginnings = $beginning === null ? [] : [$beginning];
+		}
+
+		foreach ($beginnings as $beginning) {
+			if (preg_match('~^(?:\s+|/\*.*?\*/|(?:--|#)[^\n]*(?:\n|$))*(?:select|show|describe|desc|explain)\b~is', $beginning) !== 1) {
+				return false;
+			}
+		}
+
+		return $beginnings !== [];
+	}
+
+	/**
+	 * The literal text a string expression starts with, when it is built from a literal
+	 * followed by other parts.
+	 */
+	private static function leadingLiteral(Expr $expr): ?string
+	{
+		if ($expr instanceof String_) {
+			return $expr->value;
+		}
+
+		if ($expr instanceof InterpolatedString) {
+			$first = $expr->parts[0] ?? null;
+
+			return $first instanceof InterpolatedStringPart ? $first->value : null;
+		}
+
+		return $expr instanceof Concat ? self::leadingLiteral($expr->left) : null;
 	}
 
 	private function readsPhpInput(string $key, FuncCall $call, Scope $scope): bool
