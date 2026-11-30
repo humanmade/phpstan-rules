@@ -29,6 +29,11 @@
 
 ## Learned
 
-- The localize rule does not compare calls across functions or files on purpose. Calls in different functions usually run on different pages, such as admin and front end, so comparing them gave false positives.
-- A public hook (`template_redirect`, `init` and the others in `publicHooks`) exempts every handler it reaches, even when the public handler is gated by login. That false negative is accepted, because the alternative reports deliberate public exports.
-- Any path containing `/vendor/` counts as external code with no facts. That is deliberate: otherwise every call into a Composer library would silence the handler.
+- 2026-11-30 `save_post`, `save_post_*` and `edit_post` are opt-in `inputWriteHooks` by the owner's decision. Don't report their absence from the defaults.
+- 2026-11-30 A closure passed to `add_action()`, `add_filter()` or another registration function gives nothing to the function that registers it. Other nested closures lend only capability and nonce checks to their enclosing scope.
+- 2026-11-30 A closure inside a trait has one id for every class that uses the trait, so the classes share its facts. That false negative is accepted.
+- 2026-11-30 A call to an abstract or interface method is unknown even when analysed implementations exist, so it can silence a handler. That false negative is accepted.
+- 2026-11-30 Collected data holds absolute paths. A result cache moved to a different checkout path can point errors at the old path until the cache is cleared. CI caches that keep the same path are not affected.
+- 2026-11-30 The localize rule does not compare calls across functions or files on purpose. Calls in different functions usually run on different pages, such as admin and front end, so comparing them gave false positives.
+- 2026-11-30 A public hook (`template_redirect`, `init` and the others in `publicHooks`) exempts every handler it reaches, even when the public handler is gated by login. That false negative is accepted, because the alternative reports deliberate public exports.
+- 2026-11-30 Any path containing `/vendor/` counts as external code with no facts. That is deliberate: otherwise every call into a Composer library would silence the handler.
