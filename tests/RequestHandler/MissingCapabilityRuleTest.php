@@ -219,4 +219,17 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 	{
 		$this->assertSame([], $this->errorsFor(['nested-public.php']));
 	}
+
+	public function testConstructorsAreFollowed(): void
+	{
+		$this->assertSame([
+			'new-constructor-check.php:18 Handler Example\Ctor\plain() for hook "wp_ajax_example_ctor_plain" never reaches a capability check, so any logged-in user can run it.',
+			'new-constructor-check.php:19 Handler Example\Ctor\core() for hook "wp_ajax_example_ctor_core" never reaches a capability check, so any logged-in user can run it.',
+		], $this->errorsFor(['new-constructor-check.php']));
+	}
+
+	public function testUnresolvableConstructorsAndIncludesStaySilent(): void
+	{
+		$this->assertSame([], $this->errorsFor(['new-unknown.php']));
+	}
 }

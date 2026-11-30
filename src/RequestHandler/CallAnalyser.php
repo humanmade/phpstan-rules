@@ -6,12 +6,15 @@ namespace HM\PHPStan\RequestHandler;
 
 use PhpParser\Node;
 use PhpParser\Node\Expr\FuncCall;
+use PhpParser\Node\Expr\Include_;
 use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Expr\NullsafeMethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\Node\Stmt\Class_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\MethodReflection;
 use PHPStan\Reflection\ReflectionProvider;
@@ -113,6 +116,14 @@ final class CallAnalyser
 			return $this->analyseStatic($call, $scope);
 		}
 
+		if ($call instanceof New_) {
+			return $this->analyseNew($call, $scope);
+		}
+
+		if ($call instanceof Include_) {
+			return self::unknown();
+		}
+
 		return self::none();
 	}
 
@@ -179,6 +190,29 @@ final class CallAnalyser
 		}
 
 		return $this->analyseClasses([$scope->resolveName($call->class)], $call->name->toString());
+	}
+
+	/**
+	 * @return CallInfo
+	 */
+	private function analyseNew(New_ $call, Scope $scope): array
+	{
+		if ($call->class instanceof Class_) {
+			return self::none();
+		}
+
+		if (! $call->class instanceof Name) {
+			return self::unknown();
+		}
+
+		$className = $scope->resolveName($call->class);
+		if (! $this->reflectionProvider->hasClass($className)) {
+			return self::unknown();
+		}
+
+		return $this->reflectionProvider->getClass($className)->hasConstructor()
+			? $this->analyseClasses([$className], '__construct')
+			: self::none();
 	}
 
 	/**
