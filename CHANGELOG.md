@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to this package are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package uses [semantic versioning](https://semver.org/). A new rule that reports errors in working code is a major release.
+All notable changes to this package are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package uses [semantic versioning](https://semver.org/). A new rule that reports errors in working code is a major release. Before 1.0.0 it is a minor release.
 
 ## [Unreleased]
 
