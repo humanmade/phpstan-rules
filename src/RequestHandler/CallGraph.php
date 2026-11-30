@@ -178,16 +178,6 @@ final class CallGraph
 	}
 
 	/**
-	 * The facts found directly in a node's own body, not in what it calls.
-	 *
-	 * @return array<string, true>
-	 */
-	public function directFacts(string $id): array
-	{
-		return $this->nodes[$id]['facts'] ?? [];
-	}
-
-	/**
 	 * Every analysed node reachable from the roots, at any depth and whether or not
 	 * calls along the way are unknown. The roots themselves are included.
 	 *

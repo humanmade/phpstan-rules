@@ -312,4 +312,13 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 			'same-line-registrations.php:6 Handler Example\Pair\open() for hook "wp_ajax_example_pair" never reaches a capability check, so any logged-in user can run it.',
 		], $this->errorsFor(['same-line-registrations.php']));
 	}
+
+	public function testOnlyAGuardingCheckCoversTheRegistration(): void
+	{
+		$this->assertSame([
+			'guarded-registration.php:31 Handler Example\Guarded\handle() for hook "wp_ajax_example_guard_else" never reaches a capability check, so any logged-in user can run it.',
+			'guarded-registration.php:36 Handler Example\Guarded\handle() for hook "wp_ajax_example_guard_other" never reaches a capability check, so any logged-in user can run it.',
+			'guarded-registration.php:6 Handler Example\Guarded\handle() for hook "wp_ajax_example_guard_late" never reaches a capability check, so any logged-in user can run it.',
+		], $this->errorsFor(['guarded-registration.php']));
+	}
 }

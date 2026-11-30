@@ -18,11 +18,11 @@ use PHPStan\Type\Constant\ConstantStringType;
  * either a request handler hook or a public hook. A name that is one of several known
  * strings is recorded for the public hooks among them only.
  *
- * The handler is null when the callback can't be resolved. The scope is the function,
- * method or closure the registration is written in.
+ * The handler is null when the callback can't be resolved. The gate lists the
+ * capability and nonce checks that guard the registration.
  *
  * @phpstan-import-type Handler from CallbackResolver
- * @phpstan-type HookRegistration array{hooks: non-empty-list<string>, handler: Handler|null, scope: string|null, file: string, line: int, position: int}
+ * @phpstan-type HookRegistration array{hooks: non-empty-list<string>, handler: Handler|null, gate: list<string>, file: string, line: int, position: int}
  * @implements Collector<FuncCall, HookRegistration>
  */
 final class HookRegistrationCollector implements Collector
@@ -31,7 +31,6 @@ final class HookRegistrationCollector implements Collector
 		private ReflectionProvider $reflectionProvider,
 		private RequestHandlerConfig $config,
 		private CallbackResolver $callbackResolver,
-		private CallAnalyser $analyser,
 	) {
 	}
 
@@ -68,20 +67,38 @@ final class HookRegistrationCollector implements Collector
 			return null;
 		}
 
-		$record = ['hooks' => $hooks, 'handler' => null, 'scope' => $this->registeringScope($node, $scope), 'file' => CallAnalyser::scopeFile($scope), 'line' => $node->getStartLine(), 'position' => $node->getStartFilePos()];
+		$record = ['hooks' => $hooks, 'handler' => null, 'gate' => $this->gate($node, $scope), 'file' => CallAnalyser::scopeFile($scope), 'line' => $node->getStartLine(), 'position' => $node->getStartFilePos()];
 		$record['handler'] = $this->callbackResolver->resolve($args[1]->value, $scope);
 
 		return $record;
 	}
 
 	/**
-	 * The id of the closure, function or method the registration is written in, or null
-	 * at file level.
+	 * The capability and nonce checks among the functions called in conditions that guard
+	 * the registration.
+	 *
+	 * @return list<string>
 	 */
-	private function registeringScope(FuncCall $node, Scope $scope): ?string
+	private function gate(FuncCall $node, Scope $scope): array
 	{
-		$closures = CallAnalyser::enclosingClosures($node, $scope);
+		$names = $node->getAttribute(EnclosingClosureVisitor::GUARDS_ATTRIBUTE);
+		$gate = [];
+		foreach (is_array($names) ? $names : [] as $name) {
+			$resolved = $name instanceof Name ? $this->reflectionProvider->resolveFunctionName($name, $scope) : null;
+			if ($resolved === null) {
+				continue;
+			}
 
-		return $closures === [] ? $this->analyser->callerId($scope) : $closures[array_key_last($closures)];
+			$key = strtolower(ltrim($resolved, '\\'));
+			if ($this->config->isCapabilityCheck($key)) {
+				$gate[CallGraph::CAPABILITY] = CallGraph::CAPABILITY;
+			}
+
+			if ($this->config->isNonceCheck($key)) {
+				$gate[CallGraph::NONCE] = CallGraph::NONCE;
+			}
+		}
+
+		return array_values($gate);
 	}
 }

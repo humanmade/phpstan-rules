@@ -13,12 +13,20 @@ use PhpParser\Node\Expr\Assign;
 use PhpParser\Node\Expr\AssignOp;
 use PhpParser\Node\Expr\AssignRef;
 use PhpParser\Node\Expr\Closure;
+use PhpParser\Node\Expr\Exit_;
 use PhpParser\Node\Expr\FuncCall;
+use PhpParser\Node\Expr\Throw_;
 use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\ClassLike;
+use PhpParser\Node\Stmt\ElseIf_;
+use PhpParser\Node\Stmt\Expression;
 use PhpParser\Node\Stmt\Function_;
+use PhpParser\Node\Stmt\If_;
+use PhpParser\Node\Stmt\Return_;
 use PhpParser\Node\Stmt\Unset_;
+use PhpParser\NodeFinder;
 use PhpParser\NodeVisitorAbstract;
 
 /**
@@ -28,13 +36,15 @@ use PhpParser\NodeVisitorAbstract;
  *
  * Collectors read the tag to tell which closure a call or input read belongs to, since
  * the scope only names the enclosing function. It also tags request superglobals that
- * are assigned to or unset.
+ * are assigned to or unset, and each function call with the functions called in the
+ * conditions that guard it.
  */
 final class EnclosingClosureVisitor extends NodeVisitorAbstract
 {
 	public const ATTRIBUTE = 'hmEnclosingClosures';
 	public const REGISTERED_ATTRIBUTE = 'hmRegisteredClosures';
 	private const CALLBACK_ATTRIBUTE = 'hmRegisteredCallback';
+	public const GUARDS_ATTRIBUTE = 'hmGuardFunctions';
 	public const SUPERGLOBAL_WRITE_ATTRIBUTE = 'hmSuperglobalWrite';
 
 	private const CALLBACK_REGISTRATION_FUNCTIONS = ['add_action', 'add_filter', 'register_shutdown_function'];
@@ -46,10 +56,14 @@ final class EnclosingClosureVisitor extends NodeVisitorAbstract
 	/** @var list<list<array{int, bool}>> */
 	private array $outerClosures = [];
 
+	/** @var list<Node> The nodes around the one being entered, outermost first. */
+	private array $ancestors = [];
+
 	public function beforeTraverse(array $nodes): ?array
 	{
 		$this->closures = [];
 		$this->outerClosures = [];
+		$this->ancestors = [];
 
 		return null;
 	}
@@ -63,6 +77,7 @@ final class EnclosingClosureVisitor extends NodeVisitorAbstract
 
 		if ($node instanceof FuncCall) {
 			$this->tagRegisteredCallbacks($node);
+			$node->setAttribute(self::GUARDS_ATTRIBUTE, $this->guardFunctions($node));
 		}
 
 		if ($node instanceof Assign || $node instanceof AssignOp || $node instanceof AssignRef) {
@@ -80,11 +95,15 @@ final class EnclosingClosureVisitor extends NodeVisitorAbstract
 			$this->closures = [];
 		}
 
+		$this->ancestors[] = $node;
+
 		return null;
 	}
 
 	public function leaveNode(Node $node): ?Node
 	{
+		array_pop($this->ancestors);
+
 		if ($node instanceof Closure || $node instanceof ArrowFunction) {
 			array_pop($this->closures);
 		} elseif ($node instanceof ClassLike || $node instanceof Function_) {
@@ -138,5 +157,84 @@ final class EnclosingClosureVisitor extends NodeVisitorAbstract
 				$this->tagClosures($item->value, true);
 			}
 		}
+	}
+
+	/**
+	 * The names of the functions called in the conditions that guard a call: an `if`
+	 * around it, or an earlier `if` in the same function or closure whose body ends by
+	 * leaving, such as `if ( ! current_user_can( 'x' ) ) { return; }`.
+	 *
+	 * @return list<Name>
+	 */
+	private function guardFunctions(FuncCall $call): array
+	{
+		$conditions = [];
+		$child = $call;
+		for ($i = count($this->ancestors) - 1; $i >= 0; --$i) {
+			$parent = $this->ancestors[$i];
+			if (($parent instanceof If_ || $parent instanceof ElseIf_) && in_array($child, $parent->stmts, true)) {
+				$conditions[] = $parent->cond;
+			}
+
+			foreach ($parent->getSubNodeNames() as $name) {
+				$siblings = $parent->$name;
+				if (! is_array($siblings)) {
+					continue;
+				}
+
+				$position = array_search($child, $siblings, true);
+				if ($position === false) {
+					continue;
+				}
+
+				foreach (array_slice($siblings, 0, (int) $position) as $earlier) {
+					if ($earlier instanceof If_ && $earlier->elseifs === [] && $earlier->else === null && self::leaves($earlier->stmts)) {
+						$conditions[] = $earlier->cond;
+					}
+				}
+			}
+
+			if ($parent instanceof FunctionLike) {
+				break;
+			}
+
+			$child = $parent;
+		}
+
+		$names = [];
+		foreach ($conditions as $condition) {
+			foreach ((new NodeFinder())->findInstanceOf($condition, FuncCall::class) as $called) {
+				if ($called->name instanceof Name) {
+					$names[] = $called->name;
+				}
+			}
+		}
+
+		return $names;
+	}
+
+	/**
+	 * Whether a block ends by returning, exiting, throwing or calling wp_die() or
+	 * wp_send_json_error().
+	 *
+	 * @param array<Node\Stmt> $stmts
+	 */
+	private static function leaves(array $stmts): bool
+	{
+		$last = end($stmts);
+		if ($last instanceof Return_) {
+			return true;
+		}
+
+		if (! $last instanceof Expression) {
+			return false;
+		}
+
+		$expr = $last->expr;
+		if ($expr instanceof Exit_ || $expr instanceof Throw_) {
+			return true;
+		}
+
+		return $expr instanceof FuncCall && $expr->name instanceof Name && in_array($expr->name->toLowerString(), ['wp_die', 'wp_send_json_error'], true);
 	}
 }

@@ -49,7 +49,7 @@ abstract class RequestHandlerTestCase extends RuleTestCase
 		$analyser = new CallAnalyser($provider, $config);
 
 		return [
-			new HookRegistrationCollector($provider, $config, new CallbackResolver($provider), $analyser),
+			new HookRegistrationCollector($provider, $config, new CallbackResolver($provider)),
 			new CallGraphCollector($analyser),
 			new RequestInputCollector($analyser),
 			new FunctionDefinitionCollector(),
