@@ -1,1 +1,9 @@
 # Rules and collectors provided by this package.
+services:
+	-
+		class: HM\PHPStan\LocalizeScript\LocalizeScriptCollector
+		tags:
+			- phpstan.collector
+
+rules:
+	- HM\PHPStan\LocalizeScript\DuplicateLocalizeObjectNameRule

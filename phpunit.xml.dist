@@ -6,6 +6,9 @@
 	colors="true"
 	failOnWarning="true"
 	failOnRisky="true">
+	<php>
+		<ini name="memory_limit" value="1G"/>
+	</php>
 	<testsuites>
 		<testsuite name="rules">
 			<directory>tests</directory>
