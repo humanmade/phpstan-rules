@@ -254,4 +254,9 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 			'gated-registration.php:22 Handler Example\Gated\handle() for hook "wp_ajax_example_open" never reaches a capability check, so any logged-in user can run it.',
 		], $this->errorsFor(['gated-registration.php']));
 	}
+
+	public function testMethodOfAnAnonymousClassIsNotBookedToTheClosure(): void
+	{
+		$this->assertSame([], $this->errorsFor(['anonymous-class-in-closure.php']));
+	}
 }
