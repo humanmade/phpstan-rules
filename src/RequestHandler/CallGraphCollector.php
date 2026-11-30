@@ -19,7 +19,7 @@ use PHPStan\Collectors\Collector;
  * Records, for each function, method or constructor call and each include inside a
  * function, method or closure, the callees it may run and the facts it establishes.
  *
- * @phpstan-type CallRecord array{caller: string|null, closures: list<string>, callees: list<string>, facts: list<string>, unknown: bool}
+ * @phpstan-type CallRecord array{caller: string|null, closures: list<string>, registered: list<string>, callees: list<string>, facts: list<string>, unknown: bool}
  * @implements Collector<Expr, CallRecord>
  */
 final class CallGraphCollector implements Collector
@@ -51,6 +51,6 @@ final class CallGraphCollector implements Collector
 			return null;
 		}
 
-		return ['caller' => $caller, 'closures' => $closures] + $info;
+		return ['caller' => $caller, 'closures' => $closures, 'registered' => CallAnalyser::registeredClosures($node, $scope)] + $info;
 	}
 }

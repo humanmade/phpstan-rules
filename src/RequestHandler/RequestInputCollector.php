@@ -39,6 +39,6 @@ final class RequestInputCollector implements Collector
 			return null;
 		}
 
-		return ['caller' => $caller, 'closures' => $closures, 'callees' => [], 'facts' => [CallGraph::INPUT], 'unknown' => false];
+		return ['caller' => $caller, 'closures' => $closures, 'registered' => CallAnalyser::registeredClosures($node, $scope), 'callees' => [], 'facts' => [CallGraph::INPUT], 'unknown' => false];
 	}
 }

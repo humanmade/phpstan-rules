@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace HM\PHPStan\RequestHandler;
 
 use PhpParser\Node;
+use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\ArrayDimFetch;
 use PhpParser\Node\Expr\ArrowFunction;
 use PhpParser\Node\Expr\Assign;
 use PhpParser\Node\Expr\AssignOp;
 use PhpParser\Node\Expr\AssignRef;
 use PhpParser\Node\Expr\Closure;
+use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\Function_;
 use PhpParser\Node\Stmt\Unset_;
@@ -29,12 +33,17 @@ use PhpParser\NodeVisitorAbstract;
 final class EnclosingClosureVisitor extends NodeVisitorAbstract
 {
 	public const ATTRIBUTE = 'hmEnclosingClosures';
+	public const REGISTERED_ATTRIBUTE = 'hmRegisteredClosures';
+	private const CALLBACK_ATTRIBUTE = 'hmRegisteredCallback';
 	public const SUPERGLOBAL_WRITE_ATTRIBUTE = 'hmSuperglobalWrite';
 
-	/** @var list<int> */
+	private const CALLBACK_REGISTRATION_FUNCTIONS = ['add_action', 'add_filter', 'register_shutdown_function'];
+	private const CALLBACK_ARRAY_FUNCTIONS = ['register_rest_route', 'wp_register_ability'];
+
+	/** @var list<array{int, bool}> Start position of each closure around the node, and whether it is only registered as a callback. */
 	private array $closures = [];
 
-	/** @var list<list<int>> */
+	/** @var list<list<array{int, bool}>> */
 	private array $outerClosures = [];
 
 	public function beforeTraverse(array $nodes): ?array
@@ -48,7 +57,12 @@ final class EnclosingClosureVisitor extends NodeVisitorAbstract
 	public function enterNode(Node $node): ?Node
 	{
 		if ($this->closures !== []) {
-			$node->setAttribute(self::ATTRIBUTE, $this->closures);
+			$node->setAttribute(self::ATTRIBUTE, array_column($this->closures, 0));
+			$node->setAttribute(self::REGISTERED_ATTRIBUTE, array_column(array_filter($this->closures, static fn (array $closure): bool => $closure[1]), 0));
+		}
+
+		if ($node instanceof FuncCall) {
+			$this->tagRegisteredCallbacks($node);
 		}
 
 		if ($node instanceof Assign || $node instanceof AssignOp || $node instanceof AssignRef) {
@@ -60,7 +74,7 @@ final class EnclosingClosureVisitor extends NodeVisitorAbstract
 		}
 
 		if ($node instanceof Closure || $node instanceof ArrowFunction) {
-			$this->closures[] = $node->getStartFilePos();
+			$this->closures[] = [$node->getStartFilePos(), $node->getAttribute(self::CALLBACK_ATTRIBUTE) === true];
 		} elseif ($node instanceof ClassLike || $node instanceof Function_) {
 			$this->outerClosures[] = $this->closures;
 			$this->closures = [];
@@ -92,6 +106,37 @@ final class EnclosingClosureVisitor extends NodeVisitorAbstract
 
 		if ($target instanceof Variable && CallAnalyser::isRequestVariable($target)) {
 			$target->setAttribute(self::SUPERGLOBAL_WRITE_ATTRIBUTE, true);
+		}
+	}
+
+	/**
+	 * Marks closures that are handed to a function as callbacks to run later, such as
+	 * the callback of add_action(), so the scope that registers one isn't taken to run it.
+	 */
+	private function tagRegisteredCallbacks(FuncCall $call): void
+	{
+		if (! $call->name instanceof Name || $call->isFirstClassCallable()) {
+			return;
+		}
+
+		$name = $call->name->toLowerString();
+		foreach ($call->getArgs() as $arg) {
+			if (in_array($name, self::CALLBACK_REGISTRATION_FUNCTIONS, true)) {
+				$this->tagClosures($arg->value, false);
+			} elseif (in_array($name, self::CALLBACK_ARRAY_FUNCTIONS, true)) {
+				$this->tagClosures($arg->value, true);
+			}
+		}
+	}
+
+	private function tagClosures(Expr $expr, bool $inArrays): void
+	{
+		if ($expr instanceof Closure || $expr instanceof ArrowFunction) {
+			$expr->setAttribute(self::CALLBACK_ATTRIBUTE, true);
+		} elseif ($inArrays && $expr instanceof Array_) {
+			foreach ($expr->items as $item) {
+				$this->tagClosures($item->value, true);
+			}
 		}
 	}
 }

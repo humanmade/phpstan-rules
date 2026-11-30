@@ -43,7 +43,7 @@ final class HandlerScanner
 		foreach ([CallGraphCollector::class, RequestInputCollector::class] as $collector) {
 			foreach ($data->get($collector) as $records) {
 				foreach ($records as $record) {
-					$graph->addCall($record['caller'], $record['closures'], $record['callees'], $record['facts'], $record['unknown']);
+					$graph->addCall($record['caller'], $record['closures'], $record['registered'], $record['callees'], $record['facts'], $record['unknown']);
 				}
 			}
 		}

@@ -287,4 +287,12 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 			'virtual-siblings.php:40 Handler Example\Siblings\handle_plain() for hook "wp_ajax_example_sibling_plain" never reaches a capability check, so any logged-in user can run it.',
 		], $this->errorsFor(['virtual-siblings.php']));
 	}
+
+	public function testRegisteredClosuresAreNotCalledByTheirScope(): void
+	{
+		$this->assertSame([
+			'registered-closures.php:15 Handler Example\Registered\handle() for hook "wp_ajax_example_registered_shutdown" never reaches a capability check, so any logged-in user can run it.',
+			'registered-closures.php:7 Handler closure for hook "wp_ajax_example_registered_inner" never reaches a capability check, so any logged-in user can run it.',
+		], $this->errorsFor(['registered-closures.php']));
+	}
 }

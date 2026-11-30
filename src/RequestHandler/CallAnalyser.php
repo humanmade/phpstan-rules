@@ -76,7 +76,24 @@ final class CallAnalyser
 	 */
 	public static function enclosingClosures(Node $node, Scope $scope): array
 	{
-		$positions = $node->getAttribute(EnclosingClosureVisitor::ATTRIBUTE);
+		return self::closureIds($node->getAttribute(EnclosingClosureVisitor::ATTRIBUTE), $scope);
+	}
+
+	/**
+	 * The ids of those enclosing closures that are only registered as callbacks.
+	 *
+	 * @return list<string>
+	 */
+	public static function registeredClosures(Node $node, Scope $scope): array
+	{
+		return self::closureIds($node->getAttribute(EnclosingClosureVisitor::REGISTERED_ATTRIBUTE), $scope);
+	}
+
+	/**
+	 * @return list<string>
+	 */
+	private static function closureIds(mixed $positions, Scope $scope): array
+	{
 		if (! is_array($positions)) {
 			return [];
 		}

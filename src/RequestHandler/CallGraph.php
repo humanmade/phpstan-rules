@@ -80,11 +80,15 @@ final class CallGraph
 	 * closure may well run for its parent, but its writes and input reads are not the
 	 * parent's.
 	 *
+	 * A closure that is only registered as a callback, such as one passed to add_action(),
+	 * is not run by the scope that registers it, so that scope gets no edge to it.
+	 *
 	 * @param list<string> $closures Closure ids, outermost first.
+	 * @param list<string> $registered The closures among them that are only registered as callbacks.
 	 * @param list<string> $callees
 	 * @param list<string> $facts
 	 */
-	public function addCall(?string $caller, array $closures, array $callees, array $facts, bool $unknown): void
+	public function addCall(?string $caller, array $closures, array $registered, array $callees, array $facts, bool $unknown): void
 	{
 		if ($closures === []) {
 			if ($caller !== null) {
@@ -98,15 +102,22 @@ final class CallGraph
 		$this->addDefinition($innermost);
 		$this->addRecord($innermost, $callees, $facts, $unknown);
 
-		$outer = $caller === null ? $closures : [...$closures, $caller];
 		foreach ($closures as $closure) {
 			$this->addDefinition($closure);
 		}
 
-		foreach ($outer as $id) {
+		// Walk from the innermost scope outwards; a registered closure cuts off every scope outside it.
+		$scopes = $caller === null ? $closures : [$caller, ...$closures];
+		$reachable = ! in_array($innermost, $registered, true);
+		foreach (array_reverse($scopes) as $id) {
+			if (! $reachable) {
+				break;
+			}
+
 			$node = $this->nodes[$id] ?? self::emptyNode();
 			$node['checkEdges'][$innermost] = true;
 			$this->nodes[$id] = $node;
+			$reachable = ! in_array($id, $registered, true);
 		}
 	}
 
