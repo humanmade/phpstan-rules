@@ -20,7 +20,6 @@ use PhpParser\Node\InterpolatedStringPart;
 use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\InterpolatedString;
 use PhpParser\Node\Scalar\String_;
-use PhpParser\Node\Stmt\Class_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\MethodReflection;
 use PHPStan\Reflection\ReflectionProvider;
@@ -241,11 +240,11 @@ final class CallAnalyser
 	 */
 	private function analyseNew(New_ $call, Scope $scope): array
 	{
-		if ($call->class instanceof Class_) {
-			return self::none();
+		if (! $call->class instanceof Name) {
+			return self::unknown();
 		}
 
-		if (! $call->class instanceof Name) {
+		if ($call->class->toLowerString() === 'static' && $scope->getClassReflection()?->isFinal() !== true) {
 			return self::unknown();
 		}
 

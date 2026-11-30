@@ -321,4 +321,11 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 			'guarded-registration.php:6 Handler Example\Guarded\handle() for hook "wp_ajax_example_guard_late" never reaches a capability check, so any logged-in user can run it.',
 		], $this->errorsFor(['guarded-registration.php']));
 	}
+
+	public function testNewStaticInAnOverridableClassAndAnonymousClassesAreUnknown(): void
+	{
+		$this->assertSame([
+			'new-static.php:19 Handler Example\NewStatic\final_factory() for hook "wp_ajax_example_new_final" never reaches a capability check, so any logged-in user can run it.',
+		], $this->errorsFor(['new-static.php']));
+	}
 }
