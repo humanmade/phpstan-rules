@@ -85,7 +85,16 @@ final class CallGraph
 	}
 
 	/**
+	 * How many calls deep an unknown call still counts: the start node and the
+	 * functions it calls directly.
+	 */
+	public const UNKNOWN_CALL_DEPTH = 1;
+
+	/**
 	 * Follows calls from a node, once per node.
+	 *
+	 * Facts count at any depth. `unknown` is true only when the start node, or a
+	 * function it calls directly, makes a call that cannot be followed.
 	 *
 	 * @return array{facts: array<string, true>, unknown: bool}|null Null when the start node is not analysed.
 	 */
@@ -98,22 +107,23 @@ final class CallGraph
 		$facts = [];
 		$unknown = false;
 		$visited = [$start => true];
-		$queue = [$start];
+		$queue = [[$start, 0]];
 		while ($queue !== []) {
-			$id = array_shift($queue);
+			[$id, $depth] = array_shift($queue);
 			$node = $this->nodes[$id] ?? ['callees' => [], 'facts' => [], 'unknown' => false];
 			$facts += $node['facts'];
-			$unknown = $unknown || $node['unknown'];
+			$countsUnknown = $depth <= self::UNKNOWN_CALL_DEPTH;
+			$unknown = $unknown || ($countsUnknown && $node['unknown']);
 
 			foreach (array_keys($node['callees']) as $callee) {
 				if (! isset($this->defined[$callee])) {
-					$unknown = true;
+					$unknown = $unknown || $countsUnknown;
 					continue;
 				}
 
 				if (! isset($visited[$callee])) {
 					$visited[$callee] = true;
-					$queue[] = $callee;
+					$queue[] = [$callee, $depth + 1];
 				}
 			}
 		}

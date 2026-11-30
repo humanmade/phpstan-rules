@@ -48,6 +48,13 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 		$this->assertCount(1, $this->errorsFor(['public-search.php']));
 	}
 
+	public function testUnknownCallsOnlySilenceWithinOneCallOfTheHandler(): void
+	{
+		$this->assertSame([
+			'deep-unknown.php:6 Handler Example\Deep\sync_deep() for hook "wp_ajax_example_sync_deep" never reaches a capability check, so any logged-in user can run it.',
+		], $this->errorsFor(['deep-unknown.php']));
+	}
+
 	public function testCapabilityCheckInNestedClosure(): void
 	{
 		$this->assertSame([], $this->errorsFor(['check-in-nested-closure.php']));
