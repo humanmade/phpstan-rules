@@ -10,7 +10,6 @@ use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\ArrayDimFetch;
 use PhpParser\Node\Expr\ArrowFunction;
 use PhpParser\Node\Expr\Assign;
-use PhpParser\Node\Expr\AssignOp;
 use PhpParser\Node\Expr\AssignRef;
 use PhpParser\Node\Expr\Closure;
 use PhpParser\Node\Expr\Exit_;
@@ -36,7 +35,7 @@ use PhpParser\NodeVisitorAbstract;
  *
  * Collectors read the tag to tell which closure a call or input read belongs to, since
  * the scope only names the enclosing function. It also tags request superglobals that
- * are assigned to or unset, and each function call with the functions called in the
+ * are assigned to (but not compound-assigned) or unset, and each function call with the functions called in the
  * conditions that guard it.
  */
 final class EnclosingClosureVisitor extends NodeVisitorAbstract
@@ -80,7 +79,7 @@ final class EnclosingClosureVisitor extends NodeVisitorAbstract
 			$node->setAttribute(self::GUARDS_ATTRIBUTE, $this->guardFunctions($node));
 		}
 
-		if ($node instanceof Assign || $node instanceof AssignOp || $node instanceof AssignRef) {
+		if ($node instanceof Assign || $node instanceof AssignRef) {
 			$this->tagSuperglobalTarget($node->var);
 		} elseif ($node instanceof Unset_) {
 			foreach ($node->vars as $var) {

@@ -328,4 +328,11 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 			'new-static.php:19 Handler Example\NewStatic\final_factory() for hook "wp_ajax_example_new_final" never reaches a capability check, so any logged-in user can run it.',
 		], $this->errorsFor(['new-static.php']));
 	}
+
+	public function testCompoundAssignmentToASuperglobalReadsIt(): void
+	{
+		$this->assertSame([
+			'superglobal-compound.php:6 Handler Example\SuperglobalCompound\save() for hook "admin_init" reads request input and writes data, but never reaches a capability check.',
+		], $this->errorsFor(['superglobal-compound.php']));
+	}
 }

@@ -9,7 +9,6 @@ function register(): void {
 function normalise(): void {
 	$_POST = [];
 	$_POST['example'] = 'normalised';
-	$_REQUEST['example'] .= '!';
 	unset( $_GET['example'] );
 
 	update_option( 'example_normalised', 1 );
