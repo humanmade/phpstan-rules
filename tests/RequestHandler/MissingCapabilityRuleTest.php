@@ -259,4 +259,9 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 	{
 		$this->assertSame([], $this->errorsFor(['anonymous-class-in-closure.php']));
 	}
+
+	public function testPublicHooksFromAListOfNames(): void
+	{
+		$this->assertSame([], $this->errorsFor(['union-public-hook.php']));
+	}
 }

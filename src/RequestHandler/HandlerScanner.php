@@ -58,8 +58,12 @@ final class HandlerScanner
 					$graph->addDefinition($handler['id']);
 				}
 
-				if ($this->config->isPublicHook($registration['hook'])) {
-					$publicHooks[$registration['hook']] = true;
+				$hook = $registration['hooks'][0];
+				if (count($registration['hooks']) > 1 || $this->config->isPublicHook($hook)) {
+					foreach ($registration['hooks'] as $publicHook) {
+						$publicHooks[$publicHook] = true;
+					}
+
 					if ($handler !== null) {
 						$publicRoots[] = $handler['id'];
 					}
@@ -77,8 +81,9 @@ final class HandlerScanner
 
 		$scanned = [];
 		foreach ($registrations as [$registration, $handler]) {
-			$kind = $this->config->hookKind($registration['hook']);
-			$twin = $this->config->publicTwin($registration['hook']);
+			$hook = $registration['hooks'][0];
+			$kind = $this->config->hookKind($hook);
+			$twin = $this->config->publicTwin($hook);
 			if ($kind === null || isset($publiclyReachable[$handler['id']]) || ($twin !== null && isset($publicHooks[$twin]))) {
 				continue;
 			}
@@ -90,10 +95,10 @@ final class HandlerScanner
 
 			$gate = $registration['scope'] === null ? [] : array_intersect_key($graph->directFacts($registration['scope']), [CallGraph::CAPABILITY => true, CallGraph::NONCE => true]);
 
-			$scanned[$registration['file'] . ':' . $registration['line'] . ':' . $registration['hook']] ??= [
+			$scanned[$registration['file'] . ':' . $registration['line'] . ':' . $hook] ??= [
 				'file' => $registration['file'],
 				'line' => $registration['line'],
-				'hook' => $registration['hook'],
+				'hook' => $hook,
 				'handler' => $handler['label'],
 				'kind' => $kind,
 				'facts' => $reach['facts'] + $gate,

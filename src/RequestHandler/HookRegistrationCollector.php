@@ -10,16 +10,18 @@ use PhpParser\Node\Name;
 use PHPStan\Analyser\Scope;
 use PHPStan\Collectors\Collector;
 use PHPStan\Reflection\ReflectionProvider;
+use PHPStan\Type\Constant\ConstantStringType;
 
 /**
  * Records add_action() and add_filter() calls whose hook name is a known string and is
- * either a request handler hook or a public hook.
+ * either a request handler hook or a public hook. A name that is one of several known
+ * strings is recorded for the public hooks among them only.
  *
  * The handler is null when the callback can't be resolved. The scope is the function,
  * method or closure the registration is written in.
  *
  * @phpstan-import-type Handler from CallbackResolver
- * @phpstan-type HookRegistration array{hook: string, handler: Handler|null, scope: string|null, file: string, line: int}
+ * @phpstan-type HookRegistration array{hooks: non-empty-list<string>, handler: Handler|null, scope: string|null, file: string, line: int}
  * @implements Collector<FuncCall, HookRegistration>
  */
 final class HookRegistrationCollector implements Collector
@@ -53,17 +55,19 @@ final class HookRegistrationCollector implements Collector
 			return null;
 		}
 
-		$hooks = $scope->getType($args[0]->value)->getConstantStrings();
-		if (count($hooks) !== 1) {
+		$hooks = array_map(
+			static fn (ConstantStringType $hook): string => $hook->getValue(),
+			$scope->getType($args[0]->value)->getConstantStrings(),
+		);
+		if (count($hooks) > 1) {
+			$hooks = array_values(array_filter($hooks, fn (string $hook): bool => $this->config->isPublicHook($hook)));
+		}
+
+		if ($hooks === [] || (count($hooks) === 1 && ! $this->config->isPublicHook($hooks[0]) && $this->config->hookKind($hooks[0]) === null)) {
 			return null;
 		}
 
-		$hook = $hooks[0]->getValue();
-		$record = ['hook' => $hook, 'handler' => null, 'scope' => $this->registeringScope($node, $scope), 'file' => CallAnalyser::scopeFile($scope), 'line' => $node->getStartLine()];
-		if (! $this->config->isPublicHook($hook) && $this->config->hookKind($hook) === null) {
-			return null;
-		}
-
+		$record = ['hooks' => $hooks, 'handler' => null, 'scope' => $this->registeringScope($node, $scope), 'file' => CallAnalyser::scopeFile($scope), 'line' => $node->getStartLine()];
 		$record['handler'] = $this->callbackResolver->resolve($args[1]->value, $scope);
 
 		return $record;
