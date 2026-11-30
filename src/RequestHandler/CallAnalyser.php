@@ -70,6 +70,14 @@ final class CallAnalyser
 	}
 
 	/**
+	 * The id standing for the top level of the file the scope is in.
+	 */
+	public static function fileScopeId(Scope $scope): string
+	{
+		return 'file:' . self::scopeFile($scope);
+	}
+
+	/**
 	 * The ids of the inline closures around the node, outermost first.
 	 *
 	 * @return list<string>

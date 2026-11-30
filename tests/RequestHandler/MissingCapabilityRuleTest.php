@@ -313,13 +313,36 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 		], $this->errorsFor(['same-line-registrations.php']));
 	}
 
-	public function testOnlyAGuardingCheckCoversTheRegistration(): void
+	public function testACheckBeforeTheRegistrationGatesIt(): void
 	{
 		$this->assertSame([
-			'guarded-registration.php:31 Handler Example\Guarded\handle() for hook "wp_ajax_example_guard_else" never reaches a capability check, so any logged-in user can run it.',
 			'guarded-registration.php:36 Handler Example\Guarded\handle() for hook "wp_ajax_example_guard_other" never reaches a capability check, so any logged-in user can run it.',
 			'guarded-registration.php:6 Handler Example\Guarded\handle() for hook "wp_ajax_example_guard_late" never reaches a capability check, so any logged-in user can run it.',
 		], $this->errorsFor(['guarded-registration.php']));
+	}
+
+	public function testChecksOfAnyShapeBeforeTheRegistrationGateIt(): void
+	{
+		$this->assertSame([
+			'registration-gates.php:44 Handler Example\Gates\handle() for hook "wp_ajax_example_gate_helper" never reaches a capability check, so any logged-in user can run it.',
+			'registration-gates.php:53 Handler Example\Gates\handle() for hook "wp_ajax_example_gate_closure" never reaches a capability check, so any logged-in user can run it.',
+		], $this->errorsFor(['registration-gates.php']));
+	}
+
+	public function testConfiguredHelperBeforeTheRegistrationGatesIt(): void
+	{
+		$this->config = new RequestHandlerConfig(
+			['wp_ajax_*', 'admin_post_*'],
+			['admin_init'],
+			[],
+			['current_user_can', 'WP_User::has_cap', 'Example\Gates\Auth::require_admin'],
+			['check_ajax_referer'],
+			['update_option'],
+		);
+
+		$this->assertSame([
+			'registration-gates.php:53 Handler Example\Gates\handle() for hook "wp_ajax_example_gate_closure" never reaches a capability check, so any logged-in user can run it.',
+		], $this->errorsFor(['registration-gates.php']));
 	}
 
 	public function testNewStaticInAnOverridableClassAndAnonymousClassesAreUnknown(): void

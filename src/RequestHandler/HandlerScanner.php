@@ -12,8 +12,8 @@ use PHPStan\Node\CollectedDataNode;
  *
  * A handler is left out when its code isn't analysed, when a call near it is unknown,
  * when its hook has a public `nopriv` twin, or when a handler on a public hook can
- * reach it. A capability or nonce check that guards the registration counts as the
- * handler's own.
+ * reach it. A capability or nonce check that the registering function, method, closure or
+ * file makes earlier than the registration counts as the handler's own.
  *
  * @phpstan-import-type HookRegistration from HookRegistrationCollector
  * @phpstan-import-type CallRecord from CallGraphCollector
@@ -46,7 +46,7 @@ final class HandlerScanner
 		foreach ([CallGraphCollector::class, RequestInputCollector::class] as $collector) {
 			foreach ($data->get($collector) as $records) {
 				foreach ($records as $record) {
-					$graph->addCall($record['caller'], $record['closures'], $record['registered'], $record['callees'], $record['facts'], $record['unknown']);
+					$graph->addCall($record['caller'], $record['closures'], $record['registered'], $record['callees'], $record['facts'], $record['unknown'], $record['position']);
 				}
 			}
 		}
@@ -96,7 +96,7 @@ final class HandlerScanner
 				continue;
 			}
 
-			$gate = array_fill_keys($registration['gate'], true);
+			$gate = $graph->checksBefore($registration['scope'], $registration['position']);
 
 			$scanned[] = [
 				'site' => $registration['file'] . ':' . $registration['position'] . ':' . $hook,

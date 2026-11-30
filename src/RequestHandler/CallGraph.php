@@ -30,6 +30,9 @@ final class CallGraph
 	/** @var array<string, array<string, true>> */
 	private array $overrides = [];
 
+	/** @var array<string, list<array{int, list<string>}>> Capability and nonce checks by scope, with the position of each call. */
+	private array $checks = [];
+
 	/** @var array<string, list<string>> */
 	private array $parentsOf = [];
 
@@ -87,12 +90,15 @@ final class CallGraph
 	 * @param list<string> $registered The closures among them that are only registered as callbacks.
 	 * @param list<string> $callees
 	 * @param list<string> $facts
+	 * @param int $position Start position of the call in its file.
 	 */
-	public function addCall(?string $caller, array $closures, array $registered, array $callees, array $facts, bool $unknown): void
+	public function addCall(?string $caller, array $closures, array $registered, array $callees, array $facts, bool $unknown, int $position): void
 	{
+		$checks = array_values(array_intersect($facts, [self::CAPABILITY, self::NONCE]));
 		if ($closures === []) {
 			if ($caller !== null) {
 				$this->addRecord($caller, $callees, $facts, $unknown);
+				$this->addCheck($caller, $position, $checks);
 			}
 
 			return;
@@ -101,6 +107,7 @@ final class CallGraph
 		$innermost = array_pop($closures);
 		$this->addDefinition($innermost);
 		$this->addRecord($innermost, $callees, $facts, $unknown);
+		$this->addCheck($innermost, $position, $checks);
 
 		foreach ($closures as $closure) {
 			$this->addDefinition($closure);
@@ -117,7 +124,36 @@ final class CallGraph
 			$node = $this->nodes[$id] ?? self::emptyNode();
 			$node['checkEdges'][$innermost] = true;
 			$this->nodes[$id] = $node;
+			$this->addCheck($id, $position, $checks);
 			$reachable = ! in_array($id, $registered, true);
+		}
+	}
+
+	/**
+	 * The capability and nonce checks a scope made directly, or in a closure it runs,
+	 * before a position in its file.
+	 *
+	 * @return array<string, true>
+	 */
+	public function checksBefore(string $scope, int $position): array
+	{
+		$kinds = [];
+		foreach ($this->checks[$scope] ?? [] as [$checkPosition, $checkKinds]) {
+			if ($checkPosition < $position) {
+				$kinds += array_fill_keys($checkKinds, true);
+			}
+		}
+
+		return $kinds;
+	}
+
+	/**
+	 * @param list<string> $kinds
+	 */
+	private function addCheck(string $scope, int $position, array $kinds): void
+	{
+		if ($kinds !== []) {
+			$this->checks[$scope][] = [$position, $kinds];
 		}
 	}
 

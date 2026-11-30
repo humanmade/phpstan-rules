@@ -96,4 +96,9 @@ final class MissingNonceRuleTest extends RequestHandlerTestCase
 			'wpdb-foreign-prepare.php:12 Handler Example\ForeignPrepare\handle() for hook "wp_ajax_example_foreign_prepare" writes data, but never reaches a nonce check.',
 		], $this->errorsFor(['wpdb-foreign-prepare.php']));
 	}
+
+	public function testNonceStatementBeforeTheRegistrationGatesIt(): void
+	{
+		$this->assertSame([], $this->errorsFor(['registration-gates.php']));
+	}
 }

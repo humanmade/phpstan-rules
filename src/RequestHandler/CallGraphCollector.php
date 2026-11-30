@@ -19,7 +19,7 @@ use PHPStan\Collectors\Collector;
  * Records, for each function, method or constructor call and each include inside a
  * function, method or closure, the callees it may run and the facts it establishes.
  *
- * @phpstan-type CallRecord array{caller: string|null, closures: list<string>, registered: list<string>, callees: list<string>, facts: list<string>, unknown: bool}
+ * @phpstan-type CallRecord array{caller: string|null, closures: list<string>, registered: list<string>, callees: list<string>, facts: list<string>, unknown: bool, position: int}
  * @implements Collector<Expr, CallRecord>
  */
 final class CallGraphCollector implements Collector
@@ -42,15 +42,20 @@ final class CallGraphCollector implements Collector
 
 		$caller = $this->analyser->callerId($scope);
 		$closures = CallAnalyser::enclosingClosures($node, $scope);
-		if ($caller === null && $closures === []) {
-			return null;
-		}
-
 		$info = $this->analyser->analyse($node, $scope);
 		if ($info['callees'] === [] && $info['facts'] === [] && ! $info['unknown']) {
 			return null;
 		}
 
-		return ['caller' => $caller, 'closures' => $closures, 'registered' => CallAnalyser::registeredClosures($node, $scope)] + $info;
+		if ($caller === null && $closures === []) {
+			// File-level code only matters for the checks that gate a registration.
+			if (array_intersect($info['facts'], [CallGraph::CAPABILITY, CallGraph::NONCE]) === []) {
+				return null;
+			}
+
+			$caller = CallAnalyser::fileScopeId($scope);
+		}
+
+		return ['caller' => $caller, 'closures' => $closures, 'registered' => CallAnalyser::registeredClosures($node, $scope), 'position' => $node->getStartFilePos()] + $info;
 	}
 }
