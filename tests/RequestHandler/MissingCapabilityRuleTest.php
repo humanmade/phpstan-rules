@@ -1,0 +1,147 @@
+<?php
+
+declare(strict_types=1);
+
+namespace HM\PHPStan\Tests\RequestHandler;
+
+use HM\PHPStan\RequestHandler\MissingCapabilityRule;
+use HM\PHPStan\RequestHandler\RequestHandlerConfig;
+use PHPStan\Rules\Rule;
+
+/**
+ * @extends RequestHandlerTestCase<MissingCapabilityRule>
+ */
+final class MissingCapabilityRuleTest extends RequestHandlerTestCase
+{
+	private ?RequestHandlerConfig $config = null;
+
+	protected function getRule(): Rule
+	{
+		return new MissingCapabilityRule($this->createScanner());
+	}
+
+	protected function getConfig(): RequestHandlerConfig
+	{
+		return $this->config ?? parent::getConfig();
+	}
+
+	public function testHandlerWithNonceButNoCapabilityCheck(): void
+	{
+		$this->assertSame([
+			'reindex-handler.php:7 Handler Example\Reindex\Reindexer::reindex() for hook "wp_ajax_example_reindex" never reaches a capability check, so any logged-in user can run it.',
+		], $this->errorsFor(['reindex-handler.php']));
+	}
+
+	public function testCapabilityCheckInAnotherFile(): void
+	{
+		$this->assertSame([], $this->errorsFor(['delegating-handler.php', 'guard-functions.php']));
+	}
+
+	public function testHandlerIsSilentWithoutTheFileThatDefinesTheCheck(): void
+	{
+		$this->assertSame([], $this->errorsFor(['delegating-handler.php']));
+	}
+
+	public function testPublicTwinInAnotherFile(): void
+	{
+		$this->assertSame([], $this->errorsFor(['public-search.php', 'public-search-nopriv.php']));
+		$this->assertCount(1, $this->errorsFor(['public-search.php']));
+	}
+
+	public function testCapabilityCheckInGuardMethod(): void
+	{
+		$this->assertSame([], $this->errorsFor(['export-controller.php']));
+	}
+
+	public function testClosureOnInputWriteHook(): void
+	{
+		$this->assertSame([
+			'admin-init-closure.php:6 Handler closure for hook "admin_init" reads request input and writes data, but never reaches a capability check.',
+		], $this->errorsFor(['admin-init-closure.php']));
+	}
+
+	public function testInputWriteHookWithoutWrite(): void
+	{
+		$this->assertSame([], $this->errorsFor(['admin-init-read-only.php']));
+	}
+
+	public function testSavePostHandler(): void
+	{
+		$this->assertSame([
+			'save-post-meta.php:6 Handler Example\save_meta() for hook "save_post" reads request input and writes data, but never reaches a capability check.',
+		], $this->errorsFor(['save-post-meta.php']));
+	}
+
+	public function testRawBodyAndWpdbWrite(): void
+	{
+		$this->assertSame([
+			'raw-body-wpdb.php:6 Handler Example\Webhook\receive() for hook "admin_init" reads request input and writes data, but never reaches a capability check.',
+		], $this->errorsFor(['raw-body-wpdb.php']));
+	}
+
+	public function testUnknownCallTargetsStaySilent(): void
+	{
+		$this->assertSame([], $this->errorsFor(['interface-handler.php']));
+		$this->assertSame([], $this->errorsFor(['unknown-callee.php']));
+		$this->assertSame([], $this->errorsFor(['unanalysed-handler.php']));
+	}
+
+	public function testDynamicHookNameStaysSilent(): void
+	{
+		$this->assertSame([], $this->errorsFor(['dynamic-hook.php']));
+	}
+
+	public function testCapabilityHelperNotInConfig(): void
+	{
+		$this->assertSame([
+			'auth-helper.php:15 Handler Example\AdminPage::handle() for hook "wp_ajax_example_admin" never reaches a capability check, so any logged-in user can run it.',
+		], $this->errorsFor(['auth-helper.php']));
+	}
+
+	public function testCapabilityHelperFromConfig(): void
+	{
+		$this->config = new RequestHandlerConfig(
+			['wp_ajax_*', 'admin_post_*'],
+			['admin_init'],
+			['current_user_can', '\Example\Auth::require_admin'],
+			['check_ajax_referer'],
+			['update_option'],
+		);
+
+		$this->assertSame([], $this->errorsFor(['auth-helper.php']));
+	}
+
+	public function testCapabilityCheckInParentClassHandler(): void
+	{
+		$this->assertSame([
+			'inherited-unchecked.php:14 Handler Example\Unchecked\BaseController::handle() for hook "wp_ajax_example_child" never reaches a capability check, so any logged-in user can run it.',
+		], $this->errorsFor(['inherited-unchecked.php']));
+		$this->assertSame([], $this->errorsFor(['inherited-checked.php']));
+	}
+
+	public function testFirstClassCallableHandler(): void
+	{
+		$this->assertSame([
+			'first-class-callable.php:7 Handler Example\Callable\Controller::handle() for hook "wp_ajax_example_x" never reaches a capability check, so any logged-in user can run it.',
+		], $this->errorsFor(['first-class-callable.php']));
+	}
+
+	public function testRecursionTerminates(): void
+	{
+		$this->assertSame([
+			'cycle.php:6 Handler Example\Cycle\first() for hook "wp_ajax_example_cycle" never reaches a capability check, so any logged-in user can run it.',
+		], $this->errorsFor(['cycle.php']));
+	}
+
+	public function testCoreFunctionsAreKnown(): void
+	{
+		$this->assertSame([
+			'core-calls.php:6 Handler Example\Core\handle() for hook "wp_ajax_example_core" never reaches a capability check, so any logged-in user can run it.',
+		], $this->errorsFor(['core-calls.php']));
+	}
+
+	public function testWritingHandlerWithCapabilityCheck(): void
+	{
+		$this->assertSame([], $this->errorsFor(['missing-nonce.php']));
+	}
+}

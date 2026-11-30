@@ -1,9 +1,153 @@
 # Rules and collectors provided by this package.
+parameters:
+	hmPhpstan:
+		requestHandlers:
+			alwaysCapabilityHooks:
+				- wp_ajax_*
+				- admin_post_*
+			inputWriteHooks:
+				- admin_init
+				- save_post
+				- save_post_*
+				- edit_post
+			capabilityChecks:
+				- current_user_can
+				- user_can
+				- current_user_can_for_site
+				- current_user_can_for_blog
+				- author_can
+				- is_super_admin
+			nonceChecks:
+				- wp_verify_nonce
+				- check_admin_referer
+				- check_ajax_referer
+			writeFunctions:
+				- update_option
+				- add_option
+				- delete_option
+				- update_site_option
+				- add_site_option
+				- delete_site_option
+				- update_network_option
+				- delete_network_option
+				- update_post_meta
+				- add_post_meta
+				- delete_post_meta
+				- update_user_meta
+				- add_user_meta
+				- delete_user_meta
+				- update_term_meta
+				- add_term_meta
+				- delete_term_meta
+				- update_comment_meta
+				- add_comment_meta
+				- delete_comment_meta
+				- update_metadata
+				- add_metadata
+				- delete_metadata
+				- wp_insert_post
+				- wp_update_post
+				- wp_delete_post
+				- wp_trash_post
+				- wp_untrash_post
+				- wp_publish_post
+				- wp_insert_attachment
+				- wp_delete_attachment
+				- wp_update_attachment_metadata
+				- media_handle_upload
+				- media_handle_sideload
+				- wp_handle_upload
+				- wp_insert_term
+				- wp_update_term
+				- wp_delete_term
+				- wp_set_object_terms
+				- wp_set_post_terms
+				- wp_remove_object_terms
+				- wp_insert_user
+				- wp_update_user
+				- wp_delete_user
+				- wp_set_password
+				- wp_insert_comment
+				- wp_update_comment
+				- wp_delete_comment
+				- wp_set_comment_status
+				- set_theme_mod
+				- remove_theme_mod
+				- switch_theme
+				- activate_plugin
+				- deactivate_plugins
+				- delete_plugins
+				- grant_super_admin
+				- revoke_super_admin
+				- wp_schedule_event
+				- wp_schedule_single_event
+				- wp_unschedule_event
+				- wp_clear_scheduled_hook
+				- wp_mail
+				- wp_remote_post
+				- wp_safe_remote_post
+				- move_uploaded_file
+				- file_put_contents
+				- unlink
+				- rename
+				- copy
+
+parametersSchema:
+	hmPhpstan: structure([
+		requestHandlers: structure([
+			alwaysCapabilityHooks: listOf(string()),
+			inputWriteHooks: listOf(string()),
+			capabilityChecks: listOf(string()),
+			nonceChecks: listOf(string()),
+			writeFunctions: listOf(string())
+		])
+	])
+
 services:
 	-
 		class: HM\PHPStan\LocalizeScript\LocalizeScriptCollector
 		tags:
 			- phpstan.collector
+	-
+		class: HM\PHPStan\RequestHandler\RequestHandlerConfig
+		arguments:
+			alwaysCapabilityHooks: %hmPhpstan.requestHandlers.alwaysCapabilityHooks%
+			inputWriteHooks: %hmPhpstan.requestHandlers.inputWriteHooks%
+			capabilityChecks: %hmPhpstan.requestHandlers.capabilityChecks%
+			nonceChecks: %hmPhpstan.requestHandlers.nonceChecks%
+			writeFunctions: %hmPhpstan.requestHandlers.writeFunctions%
+	- HM\PHPStan\RequestHandler\CallAnalyser
+	- HM\PHPStan\RequestHandler\CallbackResolver
+	- HM\PHPStan\RequestHandler\ClosureAnalyser
+	- HM\PHPStan\RequestHandler\HandlerScanner
+	-
+		class: HM\PHPStan\RequestHandler\HookRegistrationCollector
+		tags:
+			- phpstan.collector
+	-
+		class: HM\PHPStan\RequestHandler\CallGraphCollector
+		tags:
+			- phpstan.collector
+	-
+		class: HM\PHPStan\RequestHandler\RequestInputCollector
+		tags:
+			- phpstan.collector
+	-
+		class: HM\PHPStan\RequestHandler\FunctionDefinitionCollector
+		tags:
+			- phpstan.collector
+	-
+		class: HM\PHPStan\RequestHandler\MethodDefinitionCollector
+		tags:
+			- phpstan.collector
+	-
+		class: HM\PHPStan\RequestHandler\MissingCapabilityRule
+		tags:
+			- phpstan.rules.rule
+	-
+		class: HM\PHPStan\RequestHandler\MissingNonceRule
+		tags:
+			- phpstan.rules.rule
 
 rules:
 	- HM\PHPStan\LocalizeScript\DuplicateLocalizeObjectNameRule

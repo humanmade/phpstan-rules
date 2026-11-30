@@ -1,0 +1,151 @@
+<?php
+
+declare(strict_types=1);
+
+namespace HM\PHPStan\RequestHandler;
+
+/**
+ * The hook patterns and function lists that decide what counts as a request handler,
+ * a capability check, a nonce check and a write.
+ *
+ * Function entries are `function_name` or `Class::method`. They are matched
+ * case-insensitively without a leading backslash. Hook entries are exact names, or a
+ * prefix ending in `*`.
+ */
+final class RequestHandlerConfig
+{
+	public const HOOK_ALWAYS_CAPABILITY = 'always';
+	public const HOOK_INPUT_WRITE = 'input';
+
+	private const PUBLIC_HOOK_PREFIXES = ['wp_ajax_nopriv_', 'admin_post_nopriv_'];
+
+	/** @var list<string> */
+	private array $capabilityChecks;
+
+	/** @var list<string> */
+	private array $nonceChecks;
+
+	/** @var list<string> */
+	private array $writeFunctions;
+
+	/**
+	 * @param list<string> $alwaysCapabilityHooks
+	 * @param list<string> $inputWriteHooks
+	 * @param list<string> $capabilityChecks
+	 * @param list<string> $nonceChecks
+	 * @param list<string> $writeFunctions
+	 */
+	public function __construct(
+		private array $alwaysCapabilityHooks,
+		private array $inputWriteHooks,
+		array $capabilityChecks,
+		array $nonceChecks,
+		array $writeFunctions,
+	) {
+		$this->capabilityChecks = self::normalise($capabilityChecks);
+		$this->nonceChecks = self::normalise($nonceChecks);
+		$this->writeFunctions = self::normalise($writeFunctions);
+	}
+
+	/**
+	 * @return self::HOOK_*|null
+	 */
+	public function hookKind(string $hook): ?string
+	{
+		if ($this->isPublicHook($hook)) {
+			return null;
+		}
+
+		if (self::matchesAny($hook, $this->alwaysCapabilityHooks)) {
+			return self::HOOK_ALWAYS_CAPABILITY;
+		}
+
+		if (self::matchesAny($hook, $this->inputWriteHooks)) {
+			return self::HOOK_INPUT_WRITE;
+		}
+
+		return null;
+	}
+
+	/**
+	 * Whether the hook is a `wp_ajax_nopriv_*` or `admin_post_nopriv_*` hook.
+	 */
+	public function isPublicHook(string $hook): bool
+	{
+		foreach (self::PUBLIC_HOOK_PREFIXES as $prefix) {
+			if (str_starts_with($hook, $prefix)) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * The public twin of a `wp_ajax_X` or `admin_post_X` hook, or null for other hooks.
+	 */
+	public function publicTwin(string $hook): ?string
+	{
+		foreach (['wp_ajax_', 'admin_post_'] as $prefix) {
+			if (str_starts_with($hook, $prefix)) {
+				return $prefix . 'nopriv_' . substr($hook, strlen($prefix));
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * @param string $key Lowercase function name or `class::method`.
+	 */
+	public function isCapabilityCheck(string $key): bool
+	{
+		return in_array($key, $this->capabilityChecks, true);
+	}
+
+	/**
+	 * @param string $key Lowercase function name or `class::method`.
+	 */
+	public function isNonceCheck(string $key): bool
+	{
+		return in_array($key, $this->nonceChecks, true);
+	}
+
+	/**
+	 * @param string $key Lowercase function name or `class::method`.
+	 */
+	public function isWriteFunction(string $key): bool
+	{
+		return in_array($key, $this->writeFunctions, true);
+	}
+
+	/**
+	 * @param list<string> $patterns
+	 */
+	private static function matchesAny(string $hook, array $patterns): bool
+	{
+		foreach ($patterns as $pattern) {
+			if (str_ends_with($pattern, '*')) {
+				if (str_starts_with($hook, substr($pattern, 0, -1))) {
+					return true;
+				}
+			} elseif ($pattern === $hook) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * @param list<string> $names
+	 * @return list<string>
+	 */
+	private static function normalise(array $names): array
+	{
+		return array_map(
+			static fn (string $name): string => strtolower(ltrim($name, '\\')),
+			$names,
+		);
+	}
+}
