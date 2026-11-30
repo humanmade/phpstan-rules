@@ -151,3 +151,4 @@ services:
 
 rules:
 	- HM\PHPStan\LocalizeScript\DuplicateLocalizeObjectNameRule
+	- HM\PHPStan\RestRoute\PermissionCallbackRule

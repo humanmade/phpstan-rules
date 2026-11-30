@@ -48,6 +48,11 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 		$this->assertCount(1, $this->errorsFor(['public-search.php']));
 	}
 
+	public function testCapabilityCheckInNestedClosure(): void
+	{
+		$this->assertSame([], $this->errorsFor(['check-in-nested-closure.php']));
+	}
+
 	public function testCapabilityCheckInGuardMethod(): void
 	{
 		$this->assertSame([], $this->errorsFor(['export-controller.php']));

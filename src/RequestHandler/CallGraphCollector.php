@@ -38,16 +38,21 @@ final class CallGraphCollector implements Collector
 			return null;
 		}
 
-		if ($scope->isInAnonymousFunction()) {
-			return null;
-		}
-
 		$caller = $this->analyser->callerId($scope);
 		if ($caller === null) {
 			return null;
 		}
 
 		$info = $this->analyser->analyse($node, $scope);
+
+		// Inside a closure, only capability and nonce checks count towards the enclosing function.
+		if ($scope->isInAnonymousFunction()) {
+			$info = [
+				'callees' => [],
+				'facts' => array_values(array_intersect($info['facts'], [CallGraph::CAPABILITY, CallGraph::NONCE])),
+				'unknown' => false,
+			];
+		}
 		if ($info['callees'] === [] && $info['facts'] === [] && ! $info['unknown']) {
 			return null;
 		}
