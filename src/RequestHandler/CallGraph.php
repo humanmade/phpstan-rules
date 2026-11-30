@@ -8,7 +8,7 @@ namespace HM\PHPStan\RequestHandler;
  * Functions, methods and inline closures with the facts found in their bodies and the
  * callees they reach.
  *
- * Node ids are `f:<function>`, `m:<declaring class>::<method>` and `c:<file>:<line>`,
+ * Node ids are `f:<function>`, `m:<declaring class>::<method>` and `c:<file>:<start file position>`,
  * all lowercase except the closure file. A callee id `v:<class>::<method>` stands for
  * that method and every analysed override of it in a subclass.
  */

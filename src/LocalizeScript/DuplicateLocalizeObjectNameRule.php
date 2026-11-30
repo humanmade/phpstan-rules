@@ -29,25 +29,31 @@ final class DuplicateLocalizeObjectNameRule implements Rule
 
 	public function processNode(Node $node, Scope $scope): array
 	{
-		/** @var array<string, list<array{handle: string, objectName: string, file: string, line: int}>> $byScope */
+		/** @var array<string, list<array{handle: string, objectName: string, file: string, line: int, call: string}>> $byScope */
 		$byScope = [];
 		foreach ($node->get(LocalizeScriptCollector::class) as $calls) {
 			foreach ($calls as $records) {
-				foreach ($records as [$handle, $objectName, $line, $scopeKey, $file]) {
-					$byScope[$file . "\0" . $scopeKey . "\0" . $objectName][] = ['handle' => $handle, 'objectName' => $objectName, 'file' => $file, 'line' => $line];
+				foreach ($records as [$handle, $objectName, $line, $scopeKey, $file, $call]) {
+					$byScope[$file . "\0" . $scopeKey . "\0" . $objectName][] = ['handle' => $handle, 'objectName' => $objectName, 'file' => $file, 'line' => $line, 'call' => $call];
 				}
 			}
 		}
 
 		$errors = [];
 		foreach ($byScope as $calls) {
-			$handles = array_unique(array_column($calls, 'handle'));
-			if (count($handles) < 2) {
-				continue;
-			}
-
 			foreach ($calls as $call) {
-				$others = array_values(array_diff($handles, [$call['handle']]));
+				$others = [];
+				foreach ($calls as $other) {
+					if ($other['call'] !== $call['call'] && $other['handle'] !== $call['handle']) {
+						$others[$other['handle']] = $other['handle'];
+					}
+				}
+
+				if ($others === []) {
+					continue;
+				}
+
+				$others = array_values($others);
 				$message = sprintf(
 					'wp_localize_script() object name "%s" is also used for script handle%s %s. The last script printed replaces the others\' data.',
 					$call['objectName'],

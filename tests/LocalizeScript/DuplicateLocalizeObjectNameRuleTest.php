@@ -72,6 +72,11 @@ final class DuplicateLocalizeObjectNameRuleTest extends RuleTestCase
 		], $this->errorsFor(['trait-localize-users.php', 'trait-localize.php']));
 	}
 
+	public function testHandlesOfOneCallAreNotCompared(): void
+	{
+		$this->assertSame([], $this->errorsFor(['union-handle.php']));
+	}
+
 	/**
 	 * @param list<string> $fixtures
 	 * @return list<string>
