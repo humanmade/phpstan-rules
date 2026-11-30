@@ -4,17 +4,20 @@ declare(strict_types=1);
 
 namespace HM\PHPStan\LocalizeScript;
 
+use HM\PHPStan\RequestHandler\CallAnalyser;
 use PhpParser\Node;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Name;
 use PHPStan\Analyser\Scope;
 use PHPStan\Collectors\Collector;
+use PHPStan\Reflection\MethodReflection;
 use PHPStan\Reflection\ReflectionProvider;
 
 /**
- * Records each wp_localize_script() call whose handle and object name are known strings.
+ * Records each wp_localize_script() call whose handle and object name are known strings,
+ * with the function, method or closure it sits in.
  *
- * @implements Collector<FuncCall, list<array{string, string, int}>>
+ * @implements Collector<FuncCall, list<array{string, string, int, string}>>
  */
 final class LocalizeScriptCollector implements Collector
 {
@@ -47,13 +50,35 @@ final class LocalizeScriptCollector implements Collector
 		$handles = $scope->getType($args[0]->value)->getConstantStrings();
 		$objectNames = $scope->getType($args[1]->value)->getConstantStrings();
 
+		$scopeKey = $this->scopeKey($node, $scope);
 		$records = [];
 		foreach ($handles as $handle) {
 			foreach ($objectNames as $objectName) {
-				$records[] = [$handle->getValue(), $objectName->getValue(), $node->getStartLine()];
+				$records[] = [$handle->getValue(), $objectName->getValue(), $node->getStartLine(), $scopeKey];
 			}
 		}
 
 		return $records === [] ? null : $records;
+	}
+
+	/**
+	 * Identifies the innermost closure, function or method around the call, or `file`
+	 * for top-level code.
+	 */
+	private function scopeKey(FuncCall $node, Scope $scope): string
+	{
+		$closures = CallAnalyser::enclosingClosures($node, $scope);
+		if ($closures !== []) {
+			return $closures[array_key_last($closures)];
+		}
+
+		$function = $scope->getFunction();
+		if ($function === null) {
+			return 'file';
+		}
+
+		$class = $function instanceof MethodReflection ? $scope->getClassReflection() : null;
+
+		return strtolower(($class === null ? 'f:' : $class->getName() . '::') . $function->getName());
 	}
 }

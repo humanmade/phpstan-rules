@@ -26,25 +26,46 @@ final class DuplicateLocalizeObjectNameRuleTest extends RuleTestCase
 
 	public static function getAdditionalConfigFiles(): array
 	{
-		return [__DIR__ . '/../../vendor/szepeviktor/phpstan-wordpress/extension.neon'];
+		return [
+			__DIR__ . '/../../vendor/szepeviktor/phpstan-wordpress/extension.neon',
+			__DIR__ . '/../../rules.neon',
+		];
 	}
 
-	public function testDuplicateAcrossHandlesAndFiles(): void
+	public function testDuplicateWithinOneFunction(): void
 	{
-		$setup = __DIR__ . '/data/theme-setup.php';
-		$map = __DIR__ . '/data/map-block.php';
+		$this->assertSame([
+			'theme-setup.php:6 wp_localize_script() object name "themeVars" is also used for script handle "theme-counter". The last script printed replaces the others\' data.',
+			'theme-setup.php:7 wp_localize_script() object name "themeVars" is also used for script handle "theme-main". The last script printed replaces the others\' data.',
+		], $this->errorsFor(['theme-setup.php', 'map-block.php']));
+	}
 
-		$errors = $this->gatherAnalyserErrors([$setup, $map]);
+	public function testSameNameInDifferentFunctionsIsNotReported(): void
+	{
+		$this->assertSame([], $this->errorsFor(['same-name-two-functions.php']));
+	}
+
+	public function testDuplicateWithinOneClosure(): void
+	{
+		$this->assertSame([
+			'closure-localize.php:7 wp_localize_script() object name "widgetVars" is also used for script handle "widget-b". The last script printed replaces the others\' data.',
+			'closure-localize.php:8 wp_localize_script() object name "widgetVars" is also used for script handle "widget-a". The last script printed replaces the others\' data.',
+		], $this->errorsFor(['closure-localize.php']));
+	}
+
+	/**
+	 * @param list<string> $fixtures
+	 * @return list<string>
+	 */
+	private function errorsFor(array $fixtures): array
+	{
+		$files = array_map(static fn (string $fixture): string => __DIR__ . '/data/' . $fixture, $fixtures);
 		$actual = array_map(
 			static fn ($error): string => basename($error->getFilePath()) . ':' . $error->getLine() . ' ' . $error->getMessage(),
-			$errors,
+			$this->gatherAnalyserErrors($files),
 		);
 		sort($actual);
 
-		$this->assertSame([
-			'map-block.php:8 wp_localize_script() object name "themeVars" is also used for script handles "theme-main", "theme-counter". The last script printed replaces the others\' data.',
-			'theme-setup.php:6 wp_localize_script() object name "themeVars" is also used for script handles "theme-counter", "map-block". The last script printed replaces the others\' data.',
-			'theme-setup.php:7 wp_localize_script() object name "themeVars" is also used for script handles "theme-main", "map-block". The last script printed replaces the others\' data.',
-		], $actual);
+		return $actual;
 	}
 }

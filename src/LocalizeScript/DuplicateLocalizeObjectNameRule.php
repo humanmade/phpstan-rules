@@ -11,10 +11,12 @@ use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 
 /**
- * Reports a wp_localize_script() object name used for more than one script handle.
+ * Reports a wp_localize_script() object name used for more than one script handle by
+ * calls within one function, method or closure.
  *
  * Each call prints `var <object name> = {...}`, so the last script printed replaces
- * the data every other handle expected.
+ * the data every other handle expected. Calls in different functions usually run on
+ * different pages, so they are not compared.
  *
  * @implements Rule<CollectedDataNode>
  */
@@ -27,18 +29,18 @@ final class DuplicateLocalizeObjectNameRule implements Rule
 
 	public function processNode(Node $node, Scope $scope): array
 	{
-		/** @var array<string, list<array{handle: string, file: string, line: int}>> $byObjectName */
-		$byObjectName = [];
+		/** @var array<string, list<array{handle: string, objectName: string, file: string, line: int}>> $byScope */
+		$byScope = [];
 		foreach ($node->get(LocalizeScriptCollector::class) as $file => $calls) {
 			foreach ($calls as $records) {
-				foreach ($records as [$handle, $objectName, $line]) {
-					$byObjectName[$objectName][] = ['handle' => $handle, 'file' => $file, 'line' => $line];
+				foreach ($records as [$handle, $objectName, $line, $scopeKey]) {
+					$byScope[$file . "\0" . $scopeKey . "\0" . $objectName][] = ['handle' => $handle, 'objectName' => $objectName, 'file' => $file, 'line' => $line];
 				}
 			}
 		}
 
 		$errors = [];
-		foreach ($byObjectName as $objectName => $calls) {
+		foreach ($byScope as $calls) {
 			$handles = array_unique(array_column($calls, 'handle'));
 			if (count($handles) < 2) {
 				continue;
@@ -48,7 +50,7 @@ final class DuplicateLocalizeObjectNameRule implements Rule
 				$others = array_values(array_diff($handles, [$call['handle']]));
 				$errors[] = RuleErrorBuilder::message(sprintf(
 					'wp_localize_script() object name "%s" is also used for script handle%s %s. The last script printed replaces the others\' data.',
-					$objectName,
+					$call['objectName'],
 					count($others) === 1 ? '' : 's',
 					implode(', ', array_map(static fn (string $handle): string => '"' . $handle . '"', $others)),
 				))
