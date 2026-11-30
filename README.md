@@ -53,7 +53,7 @@ You can add `save_post`, `save_post_{post_type}` and `edit_post` to `inputWriteH
 
 It also skips a handler that a public hook runs too, for example a function that `template_redirect` also calls to serve the same export publicly. The public hooks are the `nopriv` hooks, `init`, `wp_loaded`, `parse_request`, `wp` and `template_redirect`.
 
-The handler passes when it calls `current_user_can()`, or a similar function, itself or in any function it calls. Checks inside closures the handler creates count too, as do checks in a subclass that overrides a method the handler calls. A check that guards the registration also counts. That means an `if` around the `add_action()` call, or an earlier `if ( ! current_user_can( 'manage_options' ) ) { return; }` in the same function. The hook, the handler and the check can be in different files. Callbacks can be function names, `[ $this, 'method' ]`, `[ Foo::class, 'method' ]`, `'Foo::method'`, closures or first-class callables.
+The handler passes when it calls `current_user_can()`, or a similar function, itself or in any function it calls. Checks inside closures the handler runs count too, but not closures it only registers as callbacks with `add_action()` or `add_filter()`. Checks in a subclass that overrides a method the handler calls also count. So does a check made earlier in the function that registers the hook, such as `if ( ! current_user_can( 'manage_options' ) ) { return; }` before the `add_action()` call. The hook, the handler and the check can be in different files. Callbacks can be function names, `[ $this, 'method' ]`, `[ Foo::class, 'method' ]`, `'Foo::method'`, closures or first-class callables.
 
 ### Request handlers that write must check a nonce
 
