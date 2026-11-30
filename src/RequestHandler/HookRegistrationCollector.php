@@ -15,10 +15,11 @@ use PHPStan\Reflection\ReflectionProvider;
  * Records add_action() and add_filter() calls whose hook name is a known string and is
  * either a request handler hook or a public hook.
  *
- * The handler is null when the callback can't be resolved.
+ * The handler is null when the callback can't be resolved. The scope is the function,
+ * method or closure the registration is written in.
  *
  * @phpstan-import-type Handler from CallbackResolver
- * @phpstan-type HookRegistration array{hook: string, handler: Handler|null, file: string, line: int}
+ * @phpstan-type HookRegistration array{hook: string, handler: Handler|null, scope: string|null, file: string, line: int}
  * @implements Collector<FuncCall, HookRegistration>
  */
 final class HookRegistrationCollector implements Collector
@@ -27,6 +28,7 @@ final class HookRegistrationCollector implements Collector
 		private ReflectionProvider $reflectionProvider,
 		private RequestHandlerConfig $config,
 		private CallbackResolver $callbackResolver,
+		private CallAnalyser $analyser,
 	) {
 	}
 
@@ -57,7 +59,7 @@ final class HookRegistrationCollector implements Collector
 		}
 
 		$hook = $hooks[0]->getValue();
-		$record = ['hook' => $hook, 'handler' => null, 'file' => CallAnalyser::scopeFile($scope), 'line' => $node->getStartLine()];
+		$record = ['hook' => $hook, 'handler' => null, 'scope' => $this->registeringScope($node, $scope), 'file' => CallAnalyser::scopeFile($scope), 'line' => $node->getStartLine()];
 		if (! $this->config->isPublicHook($hook) && $this->config->hookKind($hook) === null) {
 			return null;
 		}
@@ -65,5 +67,16 @@ final class HookRegistrationCollector implements Collector
 		$record['handler'] = $this->callbackResolver->resolve($args[1]->value, $scope);
 
 		return $record;
+	}
+
+	/**
+	 * The id of the closure, function or method the registration is written in, or null
+	 * at file level.
+	 */
+	private function registeringScope(FuncCall $node, Scope $scope): ?string
+	{
+		$closures = CallAnalyser::enclosingClosures($node, $scope);
+
+		return $closures === [] ? $this->analyser->callerId($scope) : $closures[array_key_last($closures)];
 	}
 }

@@ -81,4 +81,9 @@ final class MissingNonceRuleTest extends RequestHandlerTestCase
 			'wpdb-queries.php:9 Handler Example\Queries\write() for hook "wp_ajax_example_query_write" writes data, but never reaches a nonce check.',
 		], $this->errorsFor(['wpdb-queries.php']));
 	}
+
+	public function testRegisteringScopeWithANonceCheckGatesTheHandler(): void
+	{
+		$this->assertSame([], $this->errorsFor(['gated-registration.php']));
+	}
 }

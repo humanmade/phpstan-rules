@@ -247,4 +247,11 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 		$this->assertCount(1, $errors);
 		$this->assertStringStartsWith('trait-handler.php:7 Handler ', $errors[0]);
 	}
+
+	public function testRegisteringScopeWithACapabilityCheckGatesTheHandler(): void
+	{
+		$this->assertSame([
+			'gated-registration.php:22 Handler Example\Gated\handle() for hook "wp_ajax_example_open" never reaches a capability check, so any logged-in user can run it.',
+		], $this->errorsFor(['gated-registration.php']));
+	}
 }
