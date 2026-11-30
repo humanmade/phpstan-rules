@@ -12,7 +12,8 @@ use PHPStan\Node\InFunctionNode;
 /**
  * Records the id of every analysed named function.
  *
- * @implements Collector<InFunctionNode, string>
+ * @phpstan-type Definition array{id: string, parents: list<string>}
+ * @implements Collector<InFunctionNode, Definition>
  */
 final class FunctionDefinitionCollector implements Collector
 {
@@ -21,8 +22,8 @@ final class FunctionDefinitionCollector implements Collector
 		return InFunctionNode::class;
 	}
 
-	public function processNode(Node $node, Scope $scope): string
+	public function processNode(Node $node, Scope $scope): array
 	{
-		return 'f:' . strtolower($node->getFunctionReflection()->getName());
+		return ['id' => 'f:' . strtolower($node->getFunctionReflection()->getName()), 'parents' => []];
 	}
 }

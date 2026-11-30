@@ -232,4 +232,11 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 	{
 		$this->assertSame([], $this->errorsFor(['new-unknown.php']));
 	}
+
+	public function testCheckInAnOverrideOfAMethodCalledOnThis(): void
+	{
+		$this->assertSame([
+			'virtual-dispatch.php:25 Handler Example\Virtual\BaseController::handle_exact() for hook "wp_ajax_example_virtual_exact" never reaches a capability check, so any logged-in user can run it.',
+		], $this->errorsFor(['virtual-dispatch.php']));
+	}
 }

@@ -33,8 +33,8 @@ final class HandlerScanner
 		$graph = new CallGraph();
 		foreach ([FunctionDefinitionCollector::class, MethodDefinitionCollector::class] as $collector) {
 			foreach ($data->get($collector) as $definitions) {
-				foreach ($definitions as $id) {
-					$graph->addDefinition($id);
+				foreach ($definitions as $definition) {
+					$graph->addDefinition($definition['id'], $definition['parents']);
 				}
 			}
 		}

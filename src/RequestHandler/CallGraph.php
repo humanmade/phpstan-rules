@@ -9,7 +9,8 @@ namespace HM\PHPStan\RequestHandler;
  * callees they reach.
  *
  * Node ids are `f:<function>`, `m:<declaring class>::<method>` and `c:<file>:<line>`,
- * all lowercase except the closure file.
+ * all lowercase except the closure file. A callee id `v:<class>::<method>` stands for
+ * that method and every analysed override of it in a subclass.
  */
 final class CallGraph
 {
@@ -24,12 +25,26 @@ final class CallGraph
 	/** @var array<string, true> */
 	private array $defined = [];
 
+	/** @var array<string, array<string, true>> */
+	private array $overrides = [];
+
 	/** @var array<string, array{callees: array<string, true>, checkEdges: array<string, true>, facts: array<string, true>, unknown: bool}> */
 	private array $nodes = [];
 
-	public function addDefinition(string $id): void
+	/**
+	 * @param list<string> $parents Lowercase names of the classes and interfaces a method's class extends or implements.
+	 */
+	public function addDefinition(string $id, array $parents = []): void
 	{
 		$this->defined[$id] = true;
+		if ($parents === []) {
+			return;
+		}
+
+		$method = substr($id, (int) strrpos($id, '::') + 2);
+		foreach ($parents as $parent) {
+			$this->overrides['m:' . $parent . '::' . $method][$id] = true;
+		}
 	}
 
 	/**
@@ -129,12 +144,11 @@ final class CallGraph
 
 			foreach ([[$node['callees'], $checksOnly], [$node['checkEdges'], true]] as [$edges, $edgeChecksOnly]) {
 				foreach (array_keys($edges) as $callee) {
-					if (! isset($this->defined[$callee])) {
-						$unknown = $unknown || $countsUnknown;
-						continue;
+					[$targets, $missing] = $this->targets($callee);
+					$unknown = $unknown || ($missing && $countsUnknown);
+					foreach ($targets as $target) {
+						$queue[] = [$target, $depth + 1, $edgeChecksOnly];
 					}
-
-					$queue[] = [$callee, $depth + 1, $edgeChecksOnly];
 				}
 			}
 		}
@@ -162,11 +176,31 @@ final class CallGraph
 			$visited[$id] = true;
 			$node = $this->nodes[$id] ?? self::emptyNode();
 			foreach (array_keys($node['callees'] + $node['checkEdges']) as $callee) {
-				$queue[] = $callee;
+				array_push($queue, ...$this->targets($callee)[0]);
 			}
 		}
 
 		return $visited;
+	}
+
+	/**
+	 * The analysed nodes a callee id stands for, and whether the callee itself isn't analysed.
+	 *
+	 * @return array{list<string>, bool}
+	 */
+	private function targets(string $callee): array
+	{
+		if (! str_starts_with($callee, 'v:')) {
+			return isset($this->defined[$callee]) ? [[$callee], false] : [[], true];
+		}
+
+		$method = 'm:' . substr($callee, 2);
+		$targets = array_keys($this->overrides[$method] ?? []);
+		if (isset($this->defined[$method])) {
+			$targets[] = $method;
+		}
+
+		return [$targets, ! isset($this->defined[$method])];
 	}
 
 	/**

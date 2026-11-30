@@ -94,9 +94,12 @@ final class CallAnalyser
 		return is_string($variable->name) && in_array($variable->name, self::REQUEST_VARIABLES, true);
 	}
 
-	public static function methodId(string $class, string $method): string
+	/**
+	 * @param bool $overridable True for the id that also stands for analysed overrides in subclasses.
+	 */
+	public static function methodId(string $class, string $method, bool $overridable = false): string
 	{
-		return 'm:' . strtolower($class) . '::' . strtolower($method);
+		return ($overridable ? 'v:' : 'm:') . strtolower($class) . '::' . strtolower($method);
 	}
 
 	/**
@@ -177,7 +180,7 @@ final class CallAnalyser
 			$classNames = ['wpdb'];
 		}
 
-		return $this->analyseClasses($classNames, $call->name->toString());
+		return $this->analyseClasses($classNames, $call->name->toString(), true);
 	}
 
 	/**
@@ -189,7 +192,7 @@ final class CallAnalyser
 			return self::unknown();
 		}
 
-		return $this->analyseClasses([$scope->resolveName($call->class)], $call->name->toString());
+		return $this->analyseClasses([$scope->resolveName($call->class)], $call->name->toString(), $call->class->toLowerString() === 'static');
 	}
 
 	/**
@@ -217,9 +220,10 @@ final class CallAnalyser
 
 	/**
 	 * @param list<string> $classNames
+	 * @param bool $virtual Whether a subclass may override the method that runs.
 	 * @return CallInfo
 	 */
-	private function analyseClasses(array $classNames, string $method): array
+	private function analyseClasses(array $classNames, string $method, bool $virtual = false): array
 	{
 		if ($classNames === []) {
 			return self::unknown();
@@ -233,7 +237,8 @@ final class CallAnalyser
 				continue;
 			}
 
-			$declaring = $class->getNativeMethod($method)->getDeclaringClass();
+			$native = $class->getNativeMethod($method);
+			$declaring = $native->getDeclaringClass();
 			$facts = $this->factsFor([
 				strtolower($class->getName()) . '::' . strtolower($method),
 				strtolower($declaring->getName()) . '::' . strtolower($method),
@@ -245,7 +250,8 @@ final class CallAnalyser
 			if ($facts !== []) {
 				$info['facts'] = array_merge($info['facts'], $facts);
 			} elseif (! $declaring->isBuiltin() && ! self::isExternalCode($declaring->getFileName())) {
-				$info['callees'][] = self::methodId($declaring->getName(), $method);
+				$overridable = $virtual && ! $class->isFinal() && ! $native->isPrivate() && ! $native->isFinal()->yes();
+				$info['callees'][] = self::methodId($declaring->getName(), $method, $overridable);
 			}
 		}
 
