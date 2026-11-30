@@ -84,4 +84,9 @@ final class MissingNonceRuleTest extends RequestHandlerTestCase
 	{
 		$this->assertSame([], $this->errorsFor(['gated-registration.php']));
 	}
+
+	public function testWriteInAnOverrideIsNotAWriteOfTheHandler(): void
+	{
+		$this->assertSame([], $this->errorsFor(['virtual-siblings.php']));
+	}
 }

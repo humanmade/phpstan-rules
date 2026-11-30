@@ -114,11 +114,14 @@ final class CallAnalyser
 	}
 
 	/**
-	 * @param bool $overridable True for the id that also stands for analysed overrides in subclasses.
+	 * @param string|null $receiver The class the method is called on, for the id that also
+	 *                              stands for analysed overrides in that class's subclasses.
 	 */
-	public static function methodId(string $class, string $method, bool $overridable = false): string
+	public static function methodId(string $class, string $method, ?string $receiver = null): string
 	{
-		return ($overridable ? 'v:' : 'm:') . strtolower($class) . '::' . strtolower($method);
+		return $receiver === null
+			? 'm:' . strtolower($class) . '::' . strtolower($method)
+			: 'v:' . strtolower($class) . '::' . strtolower($method) . '|' . strtolower($receiver);
 	}
 
 	/**
@@ -273,7 +276,7 @@ final class CallAnalyser
 				$info['facts'] = array_merge($info['facts'], $facts);
 			} elseif (! $declaring->isBuiltin() && ! self::isExternalCode($declaring->getFileName())) {
 				$overridable = $virtual && ! $class->isFinal() && ! $native->isPrivate() && ! $native->isFinal()->yes();
-				$info['callees'][] = self::methodId($declaring->getName(), $method, $overridable);
+				$info['callees'][] = self::methodId($declaring->getName(), $method, $overridable ? $class->getName() : null);
 			}
 		}
 

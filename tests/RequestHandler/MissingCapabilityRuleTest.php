@@ -280,4 +280,11 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 	{
 		$this->assertSame([], $this->errorsFor(['has-cap.php']));
 	}
+
+	public function testOverrideInASiblingOfTheReceiverIsNotFollowed(): void
+	{
+		$this->assertSame([
+			'virtual-siblings.php:40 Handler Example\Siblings\handle_plain() for hook "wp_ajax_example_sibling_plain" never reaches a capability check, so any logged-in user can run it.',
+		], $this->errorsFor(['virtual-siblings.php']));
+	}
 }
