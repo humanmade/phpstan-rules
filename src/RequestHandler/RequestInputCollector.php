@@ -29,15 +29,16 @@ final class RequestInputCollector implements Collector
 
 	public function processNode(Node $node, Scope $scope): ?array
 	{
-		if (! CallAnalyser::isRequestVariable($node) || $scope->isInAnonymousFunction()) {
+		if (! CallAnalyser::isRequestVariable($node)) {
 			return null;
 		}
 
 		$caller = $this->analyser->callerId($scope);
-		if ($caller === null) {
+		$closures = CallAnalyser::enclosingClosures($node, $scope);
+		if ($caller === null && $closures === []) {
 			return null;
 		}
 
-		return ['caller' => $caller, 'callees' => [], 'facts' => [CallGraph::INPUT], 'unknown' => false];
+		return ['caller' => $caller, 'closures' => $closures, 'callees' => [], 'facts' => [CallGraph::INPUT], 'unknown' => false];
 	}
 }

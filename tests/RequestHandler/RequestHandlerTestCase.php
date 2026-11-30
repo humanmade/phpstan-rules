@@ -7,7 +7,6 @@ namespace HM\PHPStan\Tests\RequestHandler;
 use HM\PHPStan\RequestHandler\CallAnalyser;
 use HM\PHPStan\RequestHandler\CallbackResolver;
 use HM\PHPStan\RequestHandler\CallGraphCollector;
-use HM\PHPStan\RequestHandler\ClosureAnalyser;
 use HM\PHPStan\RequestHandler\FunctionDefinitionCollector;
 use HM\PHPStan\RequestHandler\HandlerScanner;
 use HM\PHPStan\RequestHandler\HookRegistrationCollector;
@@ -30,7 +29,7 @@ abstract class RequestHandlerTestCase extends RuleTestCase
 	{
 		parent::setUpBeforeClass();
 
-		foreach (glob(__DIR__ . '/data/*.php') ?: [] as $fixture) {
+		foreach (array_merge(glob(__DIR__ . '/data/*.php') ?: [], glob(__DIR__ . '/data/vendor/*/src/*.php') ?: []) as $fixture) {
 			require_once $fixture;
 		}
 	}
@@ -50,7 +49,7 @@ abstract class RequestHandlerTestCase extends RuleTestCase
 		$analyser = new CallAnalyser($provider, $config);
 
 		return [
-			new HookRegistrationCollector($provider, $config, new CallbackResolver($provider), new ClosureAnalyser($analyser)),
+			new HookRegistrationCollector($provider, $config, new CallbackResolver($provider)),
 			new CallGraphCollector($analyser),
 			new RequestInputCollector($analyser),
 			new FunctionDefinitionCollector(),

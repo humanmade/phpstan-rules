@@ -41,7 +41,7 @@ final class HandlerScanner
 		foreach ([CallGraphCollector::class, RequestInputCollector::class] as $collector) {
 			foreach ($data->get($collector) as $records) {
 				foreach ($records as $record) {
-					$graph->addRecord($record['caller'], $record['callees'], $record['facts'], $record['unknown']);
+					$graph->addCall($record['caller'], $record['closures'], $record['callees'], $record['facts'], $record['unknown']);
 				}
 			}
 		}
@@ -60,9 +60,8 @@ final class HandlerScanner
 					continue;
 				}
 
-				if ($registration['closure'] !== null) {
+				if (str_starts_with($handler['id'], 'c:')) {
 					$graph->addDefinition($handler['id']);
-					$graph->addRecord($handler['id'], $registration['closure']['callees'], $registration['closure']['facts'], $registration['closure']['unknown']);
 				}
 
 				$registrations[] = [$file, $registration, $handler];

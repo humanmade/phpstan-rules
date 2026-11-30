@@ -149,4 +149,35 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 	{
 		$this->assertSame([], $this->errorsFor(['missing-nonce.php']));
 	}
+
+	public function testClosureCallingAnAnalysedClass(): void
+	{
+		$this->assertSame([
+			'closure-typed-call.php:12 Handler closure for hook "admin_init" reads request input and writes data, but never reaches a capability check.',
+		], $this->errorsFor(['closure-typed-call.php']));
+	}
+
+	public function testClosureCallingAnInterfaceStaysSilent(): void
+	{
+		$this->assertSame([], $this->errorsFor(['closure-interface-call.php']));
+	}
+
+	public function testVendorCodeDoesNotSilenceTheHandler(): void
+	{
+		$this->assertSame([
+			'vendor-callee.php:9 Handler Example\Remote\Syncer::handle() for hook "wp_ajax_example_sync" never reaches a capability check, so any logged-in user can run it.',
+		], $this->errorsFor(['vendor-callee.php']));
+	}
+
+	public function testMissingLibraryStaysSilent(): void
+	{
+		$this->assertSame([], $this->errorsFor(['missing-library.php']));
+	}
+
+	public function testClosuresOnTheSameLineAreSeparate(): void
+	{
+		$this->assertSame([
+			'two-closures.php:6 Handler closure for hook "admin_init" reads request input and writes data, but never reaches a capability check.',
+		], $this->errorsFor(['two-closures.php']));
+	}
 }

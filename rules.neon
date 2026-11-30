@@ -118,8 +118,11 @@ services:
 			writeFunctions: %hmPhpstan.requestHandlers.writeFunctions%
 	- HM\PHPStan\RequestHandler\CallAnalyser
 	- HM\PHPStan\RequestHandler\CallbackResolver
-	- HM\PHPStan\RequestHandler\ClosureAnalyser
 	- HM\PHPStan\RequestHandler\HandlerScanner
+	-
+		class: HM\PHPStan\RequestHandler\EnclosingClosureVisitor
+		tags:
+			- phpstan.parser.richParserNodeVisitor
 	-
 		class: HM\PHPStan\RequestHandler\HookRegistrationCollector
 		tags:

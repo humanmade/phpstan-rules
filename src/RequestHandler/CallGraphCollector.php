@@ -17,7 +17,7 @@ use PHPStan\Collectors\Collector;
  * Records, for each function and method call inside a named function or method, the
  * callees it may run and the facts it establishes.
  *
- * @phpstan-type CallRecord array{caller: string, callees: list<string>, facts: list<string>, unknown: bool}
+ * @phpstan-type CallRecord array{caller: string|null, closures: list<string>, callees: list<string>, facts: list<string>, unknown: bool}
  * @implements Collector<CallLike, CallRecord>
  */
 final class CallGraphCollector implements Collector
@@ -39,24 +39,16 @@ final class CallGraphCollector implements Collector
 		}
 
 		$caller = $this->analyser->callerId($scope);
-		if ($caller === null) {
+		$closures = CallAnalyser::enclosingClosures($node, $scope);
+		if ($caller === null && $closures === []) {
 			return null;
 		}
 
 		$info = $this->analyser->analyse($node, $scope);
-
-		// Inside a closure, only capability and nonce checks count towards the enclosing function.
-		if ($scope->isInAnonymousFunction()) {
-			$info = [
-				'callees' => [],
-				'facts' => array_values(array_intersect($info['facts'], [CallGraph::CAPABILITY, CallGraph::NONCE])),
-				'unknown' => false,
-			];
-		}
 		if ($info['callees'] === [] && $info['facts'] === [] && ! $info['unknown']) {
 			return null;
 		}
 
-		return ['caller' => $caller] + $info;
+		return ['caller' => $caller, 'closures' => $closures] + $info;
 	}
 }

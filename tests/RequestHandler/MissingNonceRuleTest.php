@@ -58,4 +58,11 @@ final class MissingNonceRuleTest extends RequestHandlerTestCase
 		$this->assertSame([], $this->errorsFor(['dynamic-hook.php']));
 		$this->assertSame([], $this->errorsFor(['unknown-callee.php']));
 	}
+
+	public function testClosureCallingAnAnalysedClass(): void
+	{
+		$this->assertSame([
+			'closure-typed-call.php:12 Handler closure for hook "admin_init" writes data, but never reaches a nonce check.',
+		], $this->errorsFor(['closure-typed-call.php']));
+	}
 }

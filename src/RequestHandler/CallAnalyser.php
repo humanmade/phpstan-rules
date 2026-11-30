@@ -32,6 +32,7 @@ final class CallAnalyser
 	private const INPUT_FUNCTIONS = ['filter_input', 'filter_input_array'];
 	private const DISPATCH_FUNCTIONS = ['call_user_func', 'call_user_func_array'];
 	private const STUBS_DIRECTORY = '/php-stubs/wordpress-stubs/';
+	private const VENDOR_DIRECTORY = '/vendor/';
 
 	public function __construct(
 		private ReflectionProvider $reflectionProvider,
@@ -58,6 +59,33 @@ final class CallAnalyser
 		return 'f:' . strtolower($function->getName());
 	}
 
+	/**
+	 * The ids of the inline closures around the node, outermost first.
+	 *
+	 * @return list<string>
+	 */
+	public static function enclosingClosures(Node $node, Scope $scope): array
+	{
+		$positions = $node->getAttribute(EnclosingClosureVisitor::ATTRIBUTE);
+		if (! is_array($positions)) {
+			return [];
+		}
+
+		$ids = [];
+		foreach ($positions as $position) {
+			if (is_int($position)) {
+				$ids[] = self::closureId($scope->getFile(), $position);
+			}
+		}
+
+		return $ids;
+	}
+
+	public static function closureId(string $file, int $startFilePos): string
+	{
+		return 'c:' . $file . ':' . $startFilePos;
+	}
+
 	public static function isRequestVariable(Variable $variable): bool
 	{
 		return is_string($variable->name) && in_array($variable->name, self::REQUEST_VARIABLES, true);
@@ -69,19 +97,16 @@ final class CallAnalyser
 	}
 
 	/**
-	 * @param bool $inClosure True when the call sits in the body of an inline closure and
-	 *                        `$scope` is the scope around the closure, so variables inside
-	 *                        the closure can't be typed.
 	 * @return CallInfo
 	 */
-	public function analyse(Node $call, Scope $scope, bool $inClosure = false): array
+	public function analyse(Node $call, Scope $scope): array
 	{
 		if ($call instanceof FuncCall) {
 			return $this->analyseFunction($call, $scope);
 		}
 
 		if ($call instanceof MethodCall || $call instanceof NullsafeMethodCall) {
-			return $inClosure ? $this->analyseClosureMethod($call, $scope) : $this->analyseMethod($call, $scope);
+			return $this->analyseMethod($call, $scope);
 		}
 
 		if ($call instanceof StaticCall) {
@@ -120,7 +145,7 @@ final class CallAnalyser
 		}
 
 		$function = $this->reflectionProvider->getFunction($call->name, $scope);
-		if ($function->isBuiltin() || self::isWordPressStub($function->getFileName())) {
+		if ($function->isBuiltin() || self::isExternalCode($function->getFileName())) {
 			return self::none();
 		}
 
@@ -142,24 +167,6 @@ final class CallAnalyser
 		}
 
 		return $this->analyseClasses($classNames, $call->name->toString());
-	}
-
-	/**
-	 * @return CallInfo
-	 */
-	private function analyseClosureMethod(MethodCall|NullsafeMethodCall $call, Scope $scope): array
-	{
-		if (! $call->name instanceof Identifier || ! $call->var instanceof Variable) {
-			return self::unknown();
-		}
-
-		if ($call->var->name === 'wpdb') {
-			return $this->analyseClasses(['wpdb'], $call->name->toString());
-		}
-
-		$class = $call->var->name === 'this' ? $scope->getClassReflection() : null;
-
-		return $class === null ? self::unknown() : $this->analyseClasses([$class->getName()], $call->name->toString());
 	}
 
 	/**
@@ -203,7 +210,7 @@ final class CallAnalyser
 
 			if ($facts !== []) {
 				$info['facts'] = array_merge($info['facts'], $facts);
-			} elseif (! $declaring->isBuiltin() && ! self::isWordPressStub($declaring->getFileName())) {
+			} elseif (! $declaring->isBuiltin() && ! self::isExternalCode($declaring->getFileName())) {
 				$info['callees'][] = self::methodId($declaring->getName(), $method);
 			}
 		}
@@ -258,9 +265,19 @@ final class CallAnalyser
 		return false;
 	}
 
-	private static function isWordPressStub(string|false|null $file): bool
+	/**
+	 * Whether the file belongs to the WordPress stubs or a Composer dependency, whose
+	 * code isn't analysed.
+	 */
+	private static function isExternalCode(string|false|null $file): bool
 	{
-		return is_string($file) && str_contains(str_replace('\\', '/', $file), self::STUBS_DIRECTORY);
+		if (! is_string($file)) {
+			return false;
+		}
+
+		$file = str_replace('\\', '/', $file);
+
+		return str_contains($file, self::STUBS_DIRECTORY) || str_contains($file, self::VENDOR_DIRECTORY);
 	}
 
 	/**

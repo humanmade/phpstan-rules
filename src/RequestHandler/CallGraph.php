@@ -49,6 +49,42 @@ final class CallGraph
 	}
 
 	/**
+	 * Records a call or input read made inside a function and the closures within it.
+	 *
+	 * The innermost closure, or the function when there is none, gets everything. Every
+	 * outer scope only gets the capability and nonce checks, since a check in a nested
+	 * closure may well run for its parent.
+	 *
+	 * @param list<string> $closures Closure ids, outermost first.
+	 * @param list<string> $callees
+	 * @param list<string> $facts
+	 */
+	public function addCall(?string $caller, array $closures, array $callees, array $facts, bool $unknown): void
+	{
+		if ($closures === []) {
+			if ($caller !== null) {
+				$this->addRecord($caller, $callees, $facts, $unknown);
+			}
+
+			return;
+		}
+
+		$checks = array_values(array_intersect($facts, [self::CAPABILITY, self::NONCE]));
+		$innermost = array_key_last($closures);
+		foreach ($closures as $index => $closure) {
+			if ($index === $innermost) {
+				$this->addRecord($closure, $callees, $facts, $unknown);
+			} else {
+				$this->addRecord($closure, [], $checks, false);
+			}
+		}
+
+		if ($caller !== null) {
+			$this->addRecord($caller, [], $checks, false);
+		}
+	}
+
+	/**
 	 * Follows calls from a node, once per node.
 	 *
 	 * @return array{facts: array<string, true>, unknown: bool}|null Null when the start node is not analysed.

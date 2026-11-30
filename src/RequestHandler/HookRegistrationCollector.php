@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace HM\PHPStan\RequestHandler;
 
 use PhpParser\Node;
-use PhpParser\Node\Expr\ArrowFunction;
-use PhpParser\Node\Expr\Closure;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Name;
 use PHPStan\Analyser\Scope;
@@ -17,12 +15,10 @@ use PHPStan\Reflection\ReflectionProvider;
  * Records add_action() and add_filter() calls whose hook name is a known string and is
  * either a request handler hook or a public `nopriv` hook.
  *
- * The handler is null when the callback can't be resolved. For an inline closure, its
- * facts and callees are recorded here.
+ * The handler is null when the callback can't be resolved.
  *
  * @phpstan-import-type Handler from CallbackResolver
- * @phpstan-import-type CallInfo from CallAnalyser
- * @phpstan-type HookRegistration array{hook: string, handler: Handler|null, closure: CallInfo|null, line: int}
+ * @phpstan-type HookRegistration array{hook: string, handler: Handler|null, line: int}
  * @implements Collector<FuncCall, HookRegistration>
  */
 final class HookRegistrationCollector implements Collector
@@ -31,7 +27,6 @@ final class HookRegistrationCollector implements Collector
 		private ReflectionProvider $reflectionProvider,
 		private RequestHandlerConfig $config,
 		private CallbackResolver $callbackResolver,
-		private ClosureAnalyser $closureAnalyser,
 	) {
 	}
 
@@ -62,7 +57,7 @@ final class HookRegistrationCollector implements Collector
 		}
 
 		$hook = $hooks[0]->getValue();
-		$record = ['hook' => $hook, 'handler' => null, 'closure' => null, 'line' => $node->getStartLine()];
+		$record = ['hook' => $hook, 'handler' => null, 'line' => $node->getStartLine()];
 		if ($this->config->isPublicHook($hook)) {
 			return $record;
 		}
@@ -71,11 +66,7 @@ final class HookRegistrationCollector implements Collector
 			return null;
 		}
 
-		$callback = $args[1]->value;
-		$record['handler'] = $this->callbackResolver->resolve($callback, $scope);
-		if ($callback instanceof Closure || $callback instanceof ArrowFunction) {
-			$record['closure'] = $this->closureAnalyser->analyse($callback, $scope);
-		}
+		$record['handler'] = $this->callbackResolver->resolve($args[1]->value, $scope);
 
 		return $record;
 	}
