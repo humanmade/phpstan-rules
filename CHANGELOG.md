@@ -1,0 +1,12 @@
+# Changelog
+
+All notable changes to this package are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package uses [semantic versioning](https://semver.org/). A new rule that reports errors in working code is a major release.
+
+## [Unreleased]
+
+### Added
+
+- `hm.requestHandler.missingCapability`: AJAX, `admin_post` and form-saving handlers that never check the user's capability.
+- `hm.requestHandler.missingNonce`: the same handlers when they write data but never check a nonce.
+- `hm.restRoute.missingPermissionCallback` and `hm.restRoute.publicWrite`: REST routes with no permission callback, or write routes that anyone can call.
+- `hm.localizeScript.duplicateObjectName`: `wp_localize_script()` object names shared by two scripts.
