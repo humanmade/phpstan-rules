@@ -371,16 +371,40 @@ final class CallAnalyser
 	}
 
 	/**
-	 * Whether an include path is a concatenation that starts with ABSPATH or WPINC, so
-	 * it names a WordPress core file.
+	 * Whether an include path names a WordPress core file: it starts with WPINC, or with
+	 * ABSPATH followed by WPINC or by a literal starting `wp-admin/` or `wp-includes/`.
 	 */
 	private static function startsWithCorePath(Expr $path): bool
 	{
+		$rest = null;
 		while ($path instanceof Concat) {
+			$rest = $path->right;
 			$path = $path->left;
+			if ($path instanceof Concat) {
+				$rest = null;
+			}
 		}
 
-		return $path instanceof ConstFetch && in_array($path->name->toString(), ['ABSPATH', 'WPINC'], true);
+		if (! $path instanceof ConstFetch) {
+			return false;
+		}
+
+		$name = $path->name->toString();
+		if ($name === 'WPINC') {
+			return true;
+		}
+
+		if ($name !== 'ABSPATH' || $rest === null) {
+			return false;
+		}
+
+		if ($rest instanceof ConstFetch) {
+			return $rest->name->toString() === 'WPINC';
+		}
+
+		$literal = self::leadingLiteral($rest);
+
+		return $literal !== null && (str_starts_with($literal, 'wp-admin/') || str_starts_with($literal, 'wp-includes/'));
 	}
 
 	/**
