@@ -34,7 +34,7 @@ The `Learned` section of `REVIEW.md` records choices that look like bugs but are
 
 - Report only what the rule can prove. When the analysis can't follow a call or resolve a callback, stay silent. A missed report is the cheaper mistake.
 - Give every error an identifier under `hm.`, so a project can turn the rule off.
-- A new rule, or a change that reports errors in code that passed before, is a major release. Note it in `CHANGELOG.md` with a migration note.
+- A new rule, or a change that reports errors in code that passed before, is a major release, or a minor release before 1.0.0. Note it in `CHANGELOG.md` with a migration note.
 - Collected data must be arrays of scalars, so it survives PHPStan's result cache and parallel workers.
 
 ## Tests and fixtures
