@@ -277,4 +277,9 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 			'named-arguments.php:7 Handler Example\Named\read_body() for hook "admin_init" reads request input and writes data, but never reaches a capability check.',
 		], $this->errorsFor(['named-arguments.php']));
 	}
+
+	public function testUserHasCapCountsAsACapabilityCheck(): void
+	{
+		$this->assertSame([], $this->errorsFor(['has-cap.php']));
+	}
 }
