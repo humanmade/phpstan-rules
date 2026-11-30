@@ -1,0 +1,7 @@
+parameters:
+	hmPhpstan:
+		requestHandlers:
+			inputWriteHooks:
+				- save_post
+				- save_post_*
+				- edit_post

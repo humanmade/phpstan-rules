@@ -7,9 +7,6 @@ parameters:
 				- admin_post_*
 			inputWriteHooks:
 				- admin_init
-				- save_post
-				- save_post_*
-				- edit_post
 			publicHooks:
 				- wp_ajax_nopriv_*
 				- admin_post_nopriv_*

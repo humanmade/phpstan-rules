@@ -77,11 +77,9 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 		$this->assertSame([], $this->errorsFor(['admin-init-read-only.php']));
 	}
 
-	public function testSavePostHandler(): void
+	public function testSavePostIsNotCheckedByDefault(): void
 	{
-		$this->assertSame([
-			'save-post-meta.php:6 Handler Example\save_meta() for hook "save_post" reads request input and writes data, but never reaches a capability check.',
-		], $this->errorsFor(['save-post-meta.php']));
+		$this->assertSame([], $this->errorsFor(['save-post-meta.php']));
 	}
 
 	public function testRawBodyAndWpdbWrite(): void
