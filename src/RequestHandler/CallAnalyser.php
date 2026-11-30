@@ -8,6 +8,7 @@ use HM\PHPStan\CallArguments;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\BinaryOp\Concat;
+use PhpParser\Node\Expr\ConstFetch;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\Include_;
 use PhpParser\Node\Expr\MethodCall;
@@ -162,7 +163,7 @@ final class CallAnalyser
 		}
 
 		if ($call instanceof Include_) {
-			return self::unknown();
+			return self::startsWithCorePath($call->expr) ? self::none() : self::unknown();
 		}
 
 		return self::none();
@@ -359,6 +360,19 @@ final class CallAnalyser
 		}
 
 		return $beginnings !== [];
+	}
+
+	/**
+	 * Whether an include path is a concatenation that starts with ABSPATH or WPINC, so
+	 * it names a WordPress core file.
+	 */
+	private static function startsWithCorePath(Expr $path): bool
+	{
+		while ($path instanceof Concat) {
+			$path = $path->left;
+		}
+
+		return $path instanceof ConstFetch && in_array($path->name->toString(), ['ABSPATH', 'WPINC'], true);
 	}
 
 	/**

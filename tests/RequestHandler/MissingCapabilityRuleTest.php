@@ -335,4 +335,11 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 			'superglobal-compound.php:6 Handler Example\SuperglobalCompound\save() for hook "admin_init" reads request input and writes data, but never reaches a capability check.',
 		], $this->errorsFor(['superglobal-compound.php']));
 	}
+
+	public function testIncludesOfWordPressCoreFilesAreKnown(): void
+	{
+		$this->assertSame([
+			'core-include.php:6 Handler Example\CoreInclude\handle() for hook "wp_ajax_example_core_include" never reaches a capability check, so any logged-in user can run it.',
+		], $this->errorsFor(['core-include.php']));
+	}
 }
