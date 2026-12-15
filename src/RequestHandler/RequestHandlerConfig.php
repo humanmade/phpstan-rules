@@ -133,7 +133,7 @@ final class RequestHandlerConfig
 	private static function isNoprivHook(string $hook): bool
 	{
 		foreach (self::NOPRIV_HOOK_PREFIXES as $prefix) {
-			if (str_starts_with($hook, $prefix)) {
+			if ($hook === rtrim($prefix, '_') || str_starts_with($hook, $prefix)) {
 				return true;
 			}
 		}
