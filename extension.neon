@@ -1,2 +1,6 @@
 includes:
 	- rules.neon
+
+parameters:
+	scanFiles:
+		- ../../php-stubs/wordpress-stubs/wordpress-stubs.php
