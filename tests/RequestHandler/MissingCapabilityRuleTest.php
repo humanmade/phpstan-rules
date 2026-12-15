@@ -32,6 +32,16 @@ final class MissingCapabilityRuleTest extends RequestHandlerTestCase
 		], $this->errorsFor(['reindex-handler.php']));
 	}
 
+	public function testCoreHooksThatShareAHandlerPrefixAreNotHandlers(): void
+	{
+		$this->assertSame([], $this->errorsFor(['core-prefixed-hooks.php']));
+	}
+
+	public function testBareNoprivHookIsPublic(): void
+	{
+		$this->assertSame([], $this->errorsFor(['nopriv-bare.php']));
+	}
+
 	public function testCapabilityCheckInAnotherFile(): void
 	{
 		$this->assertSame([], $this->errorsFor(['delegating-handler.php', 'guard-functions.php']));

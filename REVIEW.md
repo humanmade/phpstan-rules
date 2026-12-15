@@ -29,6 +29,7 @@
 
 ## Learned
 
+- 2026-12-15 Six core hooks that start with `wp_ajax_`/`admin_post_` (`RequestHandlerConfig::CORE_HOOKS_WITH_HANDLER_PREFIX`) are skipped. A request naming one runs its callbacks with no arguments, so a callback with no required parameters that writes is missed. Accepted: checking them gave false positives on real plugins.
 - 2026-12-15 `extension.neon` scans the stubs at `../../php-stubs/...`, so it works only from a vendor directory, and it fails loudly when they're missing. Both are deliberate. Don't report that this repo can't include it directly; tests use `rules.neon`. Don't load the stubs through `bootstrapFiles`: extension bootstraps run before the project's own, which redeclares WordPress functions.
 - 2026-11-30 `save_post`, `save_post_*` and `edit_post` are opt-in `inputWriteHooks` by the owner's decision. Don't report their absence from the defaults.
 - 2026-11-30 A closure passed to `add_action()`, `add_filter()` or another registration function gives nothing to the function that registers it. Other nested closures lend only capability and nonce checks to their enclosing scope.
