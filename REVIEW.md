@@ -29,6 +29,7 @@
 
 ## Learned
 
+- 2026-12-15 Six core hooks that start with `wp_ajax_`/`admin_post_` (`RequestHandlerConfig::CORE_HOOKS_WITH_HANDLER_PREFIX`) are skipped. A request naming one runs its callbacks with no arguments, so a callback with no required parameters that writes is missed. Accepted: checking them gave false positives on real plugins.
 - 2026-11-30 `save_post`, `save_post_*` and `edit_post` are opt-in `inputWriteHooks` by the owner's decision. Don't report their absence from the defaults.
 - 2026-11-30 A closure passed to `add_action()`, `add_filter()` or another registration function gives nothing to the function that registers it. Other nested closures lend only capability and nonce checks to their enclosing scope.
 - 2026-11-30 A closure inside a trait has one id for every class that uses the trait, so the classes share its facts. That false negative is accepted.

@@ -19,6 +19,20 @@ final class RequestHandlerConfig
 
 	private const NOPRIV_HOOK_PREFIXES = ['wp_ajax_nopriv_', 'admin_post_nopriv_'];
 
+	/**
+	 * Core filters and actions whose names start with `wp_ajax_` or `admin_post_`. Core
+	 * fires them with arguments; a request that names them as its action runs their
+	 * callbacks with none.
+	 */
+	private const CORE_HOOKS_WITH_HANDLER_PREFIX = [
+		'admin_post_thumbnail_html',
+		'admin_post_thumbnail_size',
+		'wp_ajax_cropped_attachment_id',
+		'wp_ajax_cropped_attachment_metadata',
+		'wp_ajax_crop_image_pre_save',
+		'wp_ajax_menu_quick_search_args',
+	];
+
 	/** @var list<string> */
 	private array $capabilityChecks;
 
@@ -54,7 +68,7 @@ final class RequestHandlerConfig
 	 */
 	public function hookKind(string $hook): ?string
 	{
-		if (self::isNoprivHook($hook)) {
+		if (self::isNoprivHook($hook) || in_array($hook, self::CORE_HOOKS_WITH_HANDLER_PREFIX, true)) {
 			return null;
 		}
 
